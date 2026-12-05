@@ -1,0 +1,22 @@
+# Build outputs
+dist/
+*.exe
+*.out
+
+# Desktop Go artifacts
+desktop/clipdav
+desktop/clipdav-*
+
+# Android Gradle & IDE artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+*.apk
+*.aab
+
+# Local secrets & configs
+config.json
+*.local.json
