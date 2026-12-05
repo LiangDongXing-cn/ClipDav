@@ -69,7 +69,7 @@ func New(cb Callbacks) Tray {
 	return &linuxTray{
 		cb:         cb,
 		state:      syncer.StateConnected,
-		statusLine: "Starting...",
+		statusLine: "启动中...",
 		revision:   1,
 	}
 }
@@ -233,7 +233,7 @@ func (m *dbusMenuHandler) buildItems() []menuLayoutItem {
 		{
 			ID: 1,
 			Props: map[string]dbus.Variant{
-				"label":   dbus.MakeVariant("Status: " + statusLine),
+				"label":   dbus.MakeVariant("状态: " + statusLine),
 				"enabled": dbus.MakeVariant(false),
 			},
 		},
@@ -246,13 +246,13 @@ func (m *dbusMenuHandler) buildItems() []menuLayoutItem {
 		{
 			ID: 3,
 			Props: map[string]dbus.Variant{
-				"label": dbus.MakeVariant("Sync Now"),
+				"label": dbus.MakeVariant("立即同步"),
 			},
 		},
 		{
 			ID: 4,
 			Props: map[string]dbus.Variant{
-				"label":        dbus.MakeVariant("Pause Sync"),
+				"label":        dbus.MakeVariant("暂停同步"),
 				"toggle-type":  dbus.MakeVariant("checkmark"),
 				"toggle-state": dbus.MakeVariant(toggleState(paused)),
 			},
@@ -260,7 +260,7 @@ func (m *dbusMenuHandler) buildItems() []menuLayoutItem {
 		{
 			ID: 5,
 			Props: map[string]dbus.Variant{
-				"label":        dbus.MakeVariant("Launch on Startup"),
+				"label":        dbus.MakeVariant("开机自启"),
 				"toggle-type":  dbus.MakeVariant("checkmark"),
 				"toggle-state": dbus.MakeVariant(toggleState(autostartOn)),
 			},
@@ -274,13 +274,13 @@ func (m *dbusMenuHandler) buildItems() []menuLayoutItem {
 		{
 			ID: 7,
 			Props: map[string]dbus.Variant{
-				"label": dbus.MakeVariant("Open Config File"),
+				"label": dbus.MakeVariant("打开配置文件"),
 			},
 		},
 		{
 			ID: 8,
 			Props: map[string]dbus.Variant{
-				"label": dbus.MakeVariant("Reload Config"),
+				"label": dbus.MakeVariant("重载配置"),
 			},
 		},
 		{
@@ -292,7 +292,7 @@ func (m *dbusMenuHandler) buildItems() []menuLayoutItem {
 		{
 			ID: 10,
 			Props: map[string]dbus.Variant{
-				"label": dbus.MakeVariant("Quit"),
+				"label": dbus.MakeVariant("退出后台服务"),
 			},
 		},
 	}

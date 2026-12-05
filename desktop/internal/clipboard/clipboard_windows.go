@@ -129,7 +129,7 @@ func (w *winClipboard) ReadText() (string, error) {
 		return "", nil
 	}
 	maxChars := int(size / 2)
-	u16 := unsafe.Slice((*uint16)(unsafe.Pointer(ptr)), maxChars)
+	u16 := unsafe.Slice((*uint16)(unsafe.Add(nil, ptr)), maxChars)
 	n := 0
 	for n < len(u16) && u16[n] != 0 {
 		n++
@@ -155,7 +155,7 @@ func (w *winClipboard) WriteText(text string) error {
 		procGlobalFree.Call(hMem)
 		return err
 	}
-	dst := unsafe.Slice((*uint16)(unsafe.Pointer(ptr)), len(u16))
+	dst := unsafe.Slice((*uint16)(unsafe.Add(nil, ptr)), len(u16))
 	copy(dst, u16)
 	procGlobalUnlock.Call(hMem)
 

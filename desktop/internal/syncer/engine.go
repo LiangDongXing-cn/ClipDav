@@ -83,7 +83,7 @@ func (e *Engine) applyConfig(cfg config.Config) error {
 	if !cfg.IsConfigured() {
 		e.configured = false
 		e.client = nil
-		e.setStatusLocked(StateUnconfigured, "Not configured (edit config.json)")
+		e.setStatusLocked(StateUnconfigured, "未配置（请打开设置）")
 		return nil
 	}
 
@@ -98,9 +98,9 @@ func (e *Engine) applyConfig(cfg config.Config) error {
 	e.configured = true
 	e.client = webdav.NewClient(endpoint, cfg.Username, cfg.Password, time.Duration(cfg.TimeoutSec)*time.Second)
 	if e.paused {
-		e.setStatusLocked(StatePaused, "Sync paused")
+		e.setStatusLocked(StatePaused, "已暂停同步")
 	} else {
-		e.setStatusLocked(StateConnected, "Ready")
+		e.setStatusLocked(StateConnected, "已就绪")
 	}
 	return nil
 }
@@ -122,11 +122,11 @@ func (e *Engine) SetPaused(paused bool) {
 	e.mu.Lock()
 	e.paused = paused
 	if !e.configured {
-		e.setStatusLocked(StateUnconfigured, "Not configured (edit config.json)")
+		e.setStatusLocked(StateUnconfigured, "未配置（请打开设置）")
 	} else if paused {
-		e.setStatusLocked(StatePaused, "Sync paused")
+		e.setStatusLocked(StatePaused, "已暂停同步")
 	} else {
-		e.setStatusLocked(StateConnected, "Ready")
+		e.setStatusLocked(StateConnected, "已就绪")
 	}
 	e.mu.Unlock()
 
@@ -207,7 +207,7 @@ func (e *Engine) Start(ctx context.Context) error {
 			pollTimer.Stop()
 			if err != nil && ctx.Err() == nil {
 				e.mu.Lock()
-				e.setStatusLocked(StateError, "Clipboard watch error: "+err.Error())
+				e.setStatusLocked(StateError, "剪贴板监听异常: "+err.Error())
 				e.mu.Unlock()
 			}
 			// Keep polling remote even if watch exited unexpectedly.
@@ -292,7 +292,7 @@ func (e *Engine) PushLocalIfChanged(ctx context.Context) error {
 		e.mu.Unlock()
 		return nil
 	}
-	e.setStatusLocked(StateSyncing, "Uploading clipboard...")
+	e.setStatusLocked(StateSyncing, "正在上传剪贴板...")
 	e.mu.Unlock()
 
 	raw, _, err := protocol.EncodeText(cfg.DeviceID, text, cipher)
@@ -315,7 +315,7 @@ func (e *Engine) PushLocalIfChanged(ctx context.Context) error {
 	e.nextAllowed = time.Time{}
 	e.status.LastSyncAt = time.Now()
 	e.status.LastPreview = previewText(text)
-	e.setStatusLocked(StateConnected, "Synced (uploaded)")
+	e.setStatusLocked(StateConnected, "已同步（已上传）")
 	e.mu.Unlock()
 	return nil
 }
@@ -351,7 +351,7 @@ func (e *Engine) PullOnce(ctx context.Context) error {
 	if notModified || notFound {
 		e.mu.Lock()
 		if e.status.State == StateError || e.status.State == StateSyncing {
-			e.setStatusLocked(StateConnected, "Ready")
+			e.setStatusLocked(StateConnected, "已就绪")
 		}
 		e.mu.Unlock()
 		return nil
@@ -370,7 +370,7 @@ func (e *Engine) PullOnce(ctx context.Context) error {
 	// Ignore our own device's upload or content already applied locally.
 	if payload.DeviceID == cfg.DeviceID || payload.Hash == e.lastLocalHash || payload.Hash == e.lastRemoteHash {
 		if e.status.State != StateConnected {
-			e.setStatusLocked(StateConnected, "Ready")
+			e.setStatusLocked(StateConnected, "已就绪")
 		}
 		e.mu.Unlock()
 		return nil
@@ -383,7 +383,7 @@ func (e *Engine) PullOnce(ctx context.Context) error {
 	// Set echo-prevention hashes BEFORE writing local clipboard so watcher ignores it.
 	e.lastRemoteHash = payload.Hash
 	e.lastLocalHash = payload.Hash
-	e.setStatusLocked(StateSyncing, "Applying remote clipboard...")
+	e.setStatusLocked(StateSyncing, "正在写入远端剪贴板...")
 	e.mu.Unlock()
 
 	if err := e.cb.WriteText(text); err != nil {
@@ -394,7 +394,7 @@ func (e *Engine) PullOnce(ctx context.Context) error {
 	e.mu.Lock()
 	e.status.LastSyncAt = time.Now()
 	e.status.LastPreview = previewText(text)
-	e.setStatusLocked(StateConnected, "Synced (received)")
+	e.setStatusLocked(StateConnected, "已同步（已接收）")
 	e.mu.Unlock()
 	return nil
 }

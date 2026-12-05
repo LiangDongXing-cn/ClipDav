@@ -9,21 +9,24 @@ import (
 	"os/exec"
 	"os/signal"
 	"runtime"
+	"runtime/debug"
 	"syscall"
 
 	"clipdav/internal/autostart"
 	"clipdav/internal/clipboard"
 	"clipdav/internal/config"
+	"clipdav/internal/gui"
 	"clipdav/internal/singleinstance"
 	"clipdav/internal/syncer"
 	"clipdav/internal/tray"
 )
 
-const appVersion = "1.0.1"
+const appVersion = "1.0.2"
 
 func main() {
 	configFlag := flag.String("config", "", "Path to config.json")
 	initFlag := flag.Bool("init", false, "Create default config file if missing and exit")
+	guiFlag := flag.Bool("gui", false, "Open desktop settings GUI window in a standalone process (Windows)")
 	headlessFlag := flag.Bool("headless", false, "Run without system tray icon")
 	versionFlag := flag.Bool("version", false, "Print version and exit")
 	flag.Parse()
@@ -54,8 +57,22 @@ func main() {
 		return
 	}
 
+	if *guiFlag {
+		if err := gui.RunSettings(cfgPath); err != nil {
+			log.Fatalf("open settings GUI: %v", err)
+		}
+		return
+	}
+
+	// Tune Go GC aggressively for minimal background service RAM footprint.
+	debug.SetGCPercent(50)
+
 	guard, err := singleinstance.Acquire()
 	if err != nil {
+		if runtime.GOOS == "windows" && !*headlessFlag {
+			_ = gui.LaunchProcess(cfgPath)
+			return
+		}
 		log.Fatalf("%v", err)
 	}
 	defer guard.Release()
@@ -78,6 +95,9 @@ func main() {
 
 	if !*headlessFlag {
 		callbacks := tray.Callbacks{
+			OnOpenSettings: func() {
+				_ = gui.LaunchProcess(cfgPath)
+			},
 			OnSyncNow: func() {
 				if err := engine.SyncNow(ctx); err != nil {
 					log.Printf("manual sync error: %v", err)
@@ -127,6 +147,10 @@ func main() {
 	go func() {
 		engineDone <- engine.Start(ctx)
 	}()
+
+	if !cfg.IsConfigured() && !*headlessFlag && runtime.GOOS == "windows" {
+		_ = gui.LaunchProcess(cfgPath)
+	}
 
 	if trayUI != nil {
 		if err := trayUI.Run(ctx); err != nil {

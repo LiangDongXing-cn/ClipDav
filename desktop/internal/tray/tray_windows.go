@@ -27,7 +27,11 @@ const (
 	wmApp        = 0x8000
 	wmTrayIcon   = wmApp + 1
 	wmTrayUpdate = wmApp + 2
-	wmNull       = 0x0000
+	// WMReloadConfig instructs the running tray window to reload config.json from disk.
+	WMReloadConfig = wmApp + 3
+	// TrayWindowClassName is the Win32 window class name used for IPC lookup.
+	TrayWindowClassName = "ClipDavTrayWindow"
+	wmNull              = 0x0000
 	wmClose      = 0x0010
 	wmDestroy    = 0x0002
 	wmCommand    = 0x0111
@@ -43,13 +47,14 @@ const (
 	tpmBottomAlign = 0x0020
 	tpmRightButton = 0x0002
 
-	idStatusText = 1000
-	idSyncNow    = 1001
-	idPause      = 1002
-	idAutostart  = 1003
-	idOpenConfig = 1004
-	idReload     = 1005
-	idQuit       = 1006
+	idStatusText   = 1000
+	idOpenSettings = 1007
+	idSyncNow      = 1001
+	idPause        = 1002
+	idAutostart    = 1003
+	idOpenConfig   = 1004
+	idReload       = 1005
+	idQuit         = 1006
 )
 
 var (
@@ -139,7 +144,7 @@ func New(cb Callbacks) Tray {
 	return &winTray{
 		cb:         cb,
 		state:      syncer.StateConnected,
-		statusLine: "Starting...",
+		statusLine: "启动中...",
 		icons:      make(map[syncer.State]uintptr),
 	}
 }
@@ -168,7 +173,7 @@ func (t *winTray) Run(ctx context.Context) error {
 		defer t.destroyIcons()
 
 		hInst, _, _ := procGetModuleHandleW.Call(0)
-		className, _ := syscall.UTF16PtrFromString("ClipDavTrayWindow")
+		className, _ := syscall.UTF16PtrFromString(TrayWindowClassName)
 		taskbarMsgName, _ := syscall.UTF16PtrFromString("TaskbarCreated")
 		taskbarCreatedMsg, _, _ := procRegisterWindowMessage.Call(uintptr(unsafe.Pointer(taskbarMsgName)))
 
@@ -214,6 +219,11 @@ func (t *winTray) Run(ctx context.Context) error {
 				return 0
 			}
 			switch uMsg {
+			case WMReloadConfig:
+				if t.cb.OnReloadConfig != nil {
+					go t.cb.OnReloadConfig()
+				}
+				return 0
 			case wmTrayUpdate:
 				updateIcon(hwnd)
 				return 0
@@ -223,7 +233,9 @@ func (t *winTray) Run(ctx context.Context) error {
 				case wmRButtonUp:
 					t.showContextMenu(hwnd)
 				case wmLButtonUp:
-					if t.cb.OnSyncNow != nil {
+					if t.cb.OnOpenSettings != nil {
+						go t.cb.OnOpenSettings()
+					} else if t.cb.OnSyncNow != nil {
 						go t.cb.OnSyncNow()
 					}
 				}
@@ -330,27 +342,28 @@ func (t *winTray) showContextMenu(hwnd uintptr) {
 		procAppendMenuW.Call(menu, flags, id, ptr)
 	}
 
-	appendItem(mfString|mfGrayed, idStatusText, "Status: "+statusLine)
+	appendItem(mfString|mfGrayed, idStatusText, "状态: "+statusLine)
 	appendItem(mfSeparator, 0, "")
-	appendItem(mfString, idSyncNow, "Sync Now")
+	appendItem(mfString, idOpenSettings, "打开设置界面")
+	appendItem(mfString, idSyncNow, "立即同步")
 
 	pauseFlags := uintptr(mfString)
 	if paused {
 		pauseFlags |= mfChecked
 	}
-	appendItem(pauseFlags, idPause, "Pause Sync")
+	appendItem(pauseFlags, idPause, "暂停同步")
 
 	autoFlags := uintptr(mfString)
 	if autostartOn {
 		autoFlags |= mfChecked
 	}
-	appendItem(autoFlags, idAutostart, "Launch on Startup")
+	appendItem(autoFlags, idAutostart, "开机自启")
 
 	appendItem(mfSeparator, 0, "")
-	appendItem(mfString, idOpenConfig, "Open Config File")
-	appendItem(mfString, idReload, "Reload Config")
+	appendItem(mfString, idOpenConfig, "打开配置文件")
+	appendItem(mfString, idReload, "重载配置")
 	appendItem(mfSeparator, 0, "")
-	appendItem(mfString, idQuit, "Quit")
+	appendItem(mfString, idQuit, "退出后台服务")
 
 	var pt point
 	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
@@ -361,6 +374,10 @@ func (t *winTray) showContextMenu(hwnd uintptr) {
 
 func (t *winTray) handleCommand(id int) {
 	switch id {
+	case idOpenSettings:
+		if t.cb.OnOpenSettings != nil {
+			go t.cb.OnOpenSettings()
+		}
 	case idSyncNow:
 		if t.cb.OnSyncNow != nil {
 			go t.cb.OnSyncNow()

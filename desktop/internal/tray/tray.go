@@ -8,6 +8,7 @@ import (
 
 // Callbacks connects system tray menu actions to the application controller.
 type Callbacks struct {
+	OnOpenSettings    func()
 	OnSyncNow         func()
 	OnTogglePause     func() bool
 	IsPaused          func() bool
