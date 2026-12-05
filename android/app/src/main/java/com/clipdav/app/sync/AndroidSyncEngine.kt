@@ -74,11 +74,11 @@ class AndroidSyncEngine(
     private var scopeJob: Job? = null
 
     fun start(parentScope: CoroutineScope) {
-        stop()
-        reloadConfig()
+        stop(emitStopped = false)
         val job = Job(parentScope.coroutineContext[Job])
         val scope = CoroutineScope(parentScope.coroutineContext + Dispatchers.IO + job)
         scopeJob = job
+        reloadConfig()
 
         scope.launch {
             pullOnce()
@@ -92,10 +92,13 @@ class AndroidSyncEngine(
         }
     }
 
-    fun stop() {
+    fun stop(emitStopped: Boolean = true) {
         scopeJob?.cancel()
         scopeJob = null
-        emitStatus(running = false)
+        if (emitStopped) {
+            lastSummary = "已停止"
+            emitStatus(running = false)
+        }
     }
 
     fun reloadConfig() {
@@ -131,6 +134,12 @@ class AndroidSyncEngine(
 
     fun isPaused(): Boolean = paused
 
+    fun isRunning(): Boolean = scopeJob?.isActive == true
+
+    fun refreshStatus() {
+        emitStatus(running = scopeJob?.isActive == true)
+    }
+
     suspend fun pullOnce() {
         val webdav = client ?: return
         if (paused || System.currentTimeMillis() < nextAllowedMs) return
@@ -141,7 +150,7 @@ class AndroidSyncEngine(
                     is PullResult.NotModified, is PullResult.NotFound -> {
                         backoffSec = 0
                         nextAllowedMs = 0
-                        if (lastSummary == "同步失败") {
+                        if (lastSummary == "同步失败" || lastSummary == "启动中") {
                             lastSummary = "运行中"
                             emitStatus(running = scopeJob?.isActive == true)
                         }
@@ -158,6 +167,10 @@ class AndroidSyncEngine(
                             p.hash == lastLocalHash ||
                             p.hash == lastRemoteHash
                         ) {
+                            if (lastSummary == "同步失败" || lastSummary == "启动中") {
+                                lastSummary = "运行中"
+                                emitStatus(running = scopeJob?.isActive == true)
+                            }
                             return
                         }
                         if (decoded.text.isEmpty() ||

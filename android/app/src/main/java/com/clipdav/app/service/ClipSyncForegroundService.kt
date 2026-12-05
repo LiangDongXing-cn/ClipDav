@@ -26,6 +26,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class ClipSyncForegroundService : Service() {
@@ -47,12 +50,14 @@ class ClipSyncForegroundService : Service() {
             context = this,
             systemClipboard = systemClipboard,
             onStatusChanged = { snapshot ->
+                _statusFlow.value = snapshot
                 updateNotification(snapshot)
-                latestSnapshot = snapshot
             }
         )
 
-        val initial = buildNotification(SyncStatusSnapshot(running = true, summary = "启动中"))
+        val startingSnapshot = SyncStatusSnapshot(running = true, summary = "启动中")
+        _statusFlow.value = startingSnapshot
+        val initial = buildNotification(startingSnapshot)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -71,6 +76,13 @@ class ClipSyncForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            ACTION_START, null -> {
+                if (!engine.isRunning()) {
+                    engine.start(serviceScope)
+                } else {
+                    engine.refreshStatus()
+                }
+            }
             ACTION_PULL_NOW -> {
                 serviceScope.launch(Dispatchers.IO) {
                     engine.pullOnce()
@@ -123,7 +135,7 @@ class ClipSyncForegroundService : Service() {
         unregisterNetworkCallback()
         engine.stop()
         serviceScope.cancel()
-        latestSnapshot = SyncStatusSnapshot(running = false, summary = "已停止")
+        _statusFlow.value = SyncStatusSnapshot(running = false, summary = "已停止")
         super.onDestroy()
     }
 
@@ -286,9 +298,10 @@ class ClipSyncForegroundService : Service() {
         const val ACTION_RELOAD_CONFIG = "com.clipdav.app.action.RELOAD_CONFIG"
         const val EXTRA_TEXT = "extra_text"
 
-        @Volatile
-        var latestSnapshot: SyncStatusSnapshot = SyncStatusSnapshot()
-            private set
+        private val _statusFlow = MutableStateFlow(SyncStatusSnapshot())
+        val statusFlow: StateFlow<SyncStatusSnapshot> = _statusFlow.asStateFlow()
+        val latestSnapshot: SyncStatusSnapshot
+            get() = _statusFlow.value
 
         fun start(context: Context) {
             val intent = Intent(context, ClipSyncForegroundService::class.java).setAction(ACTION_START)

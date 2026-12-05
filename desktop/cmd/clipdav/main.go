@@ -21,7 +21,7 @@ import (
 	"clipdav/internal/tray"
 )
 
-const appVersion = "1.0.7"
+const appVersion = "1.0.8"
 
 func main() {
 	configFlag := flag.String("config", "", "Path to config.json")

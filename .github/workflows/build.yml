@@ -68,7 +68,7 @@ jobs:
       - name: Build Windows Setup Installer
         shell: pwsh
         run: |
-          $ver = "1.0.7"
+          $ver = "1.0.8"
           if ("${{ github.ref }}" -like "refs/tags/v*") {
             $ver = "${{ github.ref_name }}".TrimStart("v")
           } elseif ("${{ inputs.release_tag }}" -ne "") {

@@ -23,17 +23,19 @@ import com.clipdav.app.config.AppConfig
 import com.clipdav.app.databinding.ActivityMainBinding
 import com.clipdav.app.service.ClipAccessibilityService
 import com.clipdav.app.service.ClipSyncForegroundService
+import com.clipdav.app.sync.SyncStatusSnapshot
 import com.clipdav.app.webdav.WebDavClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private val uiScope = CoroutineScope(Dispatchers.Main.immediate + Job())
+    private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val notifPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -68,6 +70,17 @@ class MainActivity : AppCompatActivity() {
         refreshAutoModeStatus()
         refreshBatteryStatus()
         refreshServiceButton()
+
+        uiScope.launch {
+            ClipSyncForegroundService.statusFlow.collect { snapshot ->
+                refreshServiceButton(snapshot)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        uiScope.cancel()
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -211,7 +224,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun startSyncServiceIfReady() {
         ClipSyncForegroundService.start(this)
-        binding.root.postDelayed({ refreshServiceButton() }, 250)
     }
 
     private fun refreshAutoModeStatus() {
@@ -244,8 +256,9 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun refreshServiceButton() {
-        val snapshot = ClipSyncForegroundService.latestSnapshot
+    private fun refreshServiceButton(
+        snapshot: SyncStatusSnapshot = ClipSyncForegroundService.latestSnapshot
+    ) {
         val running = snapshot.running
         binding.btnToggleService.setText(
             if (running) R.string.btn_stop_service else R.string.btn_start_service
