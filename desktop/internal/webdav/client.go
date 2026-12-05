@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -96,38 +97,161 @@ func (c *Client) Pull(ctx context.Context, lastETag string) (body []byte, newETa
 }
 
 // Push uploads raw JSON payload via PUT and returns any ETag header from the server.
+// If the target collection does not exist yet (404/409), it creates missing parent folders via MKCOL and retries once.
 func (c *Client) Push(ctx context.Context, body []byte) (string, error) {
+	etag, status, rlErr, err := c.doPut(ctx, body)
+	if rlErr != nil {
+		return "", rlErr
+	}
+	if err == nil {
+		return etag, nil
+	}
+	if status == http.StatusNotFound || status == http.StatusConflict {
+		if mkErr := c.EnsureDirectory(ctx); mkErr != nil {
+			return "", mkErr
+		}
+		etag2, _, rlErr2, err2 := c.doPut(ctx, body)
+		if rlErr2 != nil {
+			return "", rlErr2
+		}
+		return etag2, err2
+	}
+	return "", err
+}
+
+func (c *Client) doPut(ctx context.Context, body []byte) (string, int, *RateLimitError, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, c.endpoint, bytes.NewReader(body))
 	if err != nil {
-		return "", err
+		return "", 0, nil, err
 	}
 	c.applyAuth(req)
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return "", err
+		return "", 0, nil, err
 	}
 	defer resp.Body.Close()
 
 	switch resp.StatusCode {
 	case http.StatusOK, http.StatusCreated, http.StatusNoContent:
-		return resp.Header.Get("ETag"), nil
+		return resp.Header.Get("ETag"), resp.StatusCode, nil, nil
 	case http.StatusTooManyRequests:
-		return "", &RateLimitError{RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After"))}
+		return "", resp.StatusCode, &RateLimitError{RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After"))}, nil
 	default:
-		return "", readHTTPError(resp)
+		return "", resp.StatusCode, nil, readHTTPError(resp)
 	}
 }
 
-// TestConnection verifies reachability and credentials against the endpoint.
+// EnsureDirectory creates missing parent WebDAV collections using cumulative MKCOL requests.
+func (c *Client) EnsureDirectory(ctx context.Context) error {
+	u, err := url.Parse(c.endpoint)
+	if err != nil {
+		return err
+	}
+	idx := strings.LastIndex(u.Path, "/")
+	if idx <= 0 {
+		return nil
+	}
+	dirPath := u.Path[:idx]
+	rawSegs := strings.Split(dirPath, "/")
+	segs := make([]string, 0, len(rawSegs))
+	for _, s := range rawSegs {
+		if s != "" {
+			segs = append(segs, s)
+		}
+	}
+	if len(segs) == 0 {
+		return nil
+	}
+
+	curPath := ""
+	for i, seg := range segs {
+		curPath += "/" + seg
+		isFinal := i == len(segs)-1
+		colURL := &url.URL{
+			Scheme: u.Scheme,
+			Host:   u.Host,
+			Path:   curPath + "/",
+		}
+
+		req, err := http.NewRequestWithContext(ctx, "MKCOL", colURL.String(), nil)
+		if err != nil {
+			return err
+		}
+		c.applyAuth(req)
+		resp, err := c.httpClient.Do(req)
+		if err != nil {
+			return err
+		}
+		status := resp.StatusCode
+		var httpErr error
+		if status >= 400 && status != http.StatusMethodNotAllowed && status != http.StatusTooManyRequests {
+			httpErr = readHTTPError(resp)
+		}
+		retryAfter := parseRetryAfter(resp.Header.Get("Retry-After"))
+		resp.Body.Close()
+
+		switch status {
+		case http.StatusOK, http.StatusCreated, http.StatusNoContent,
+			http.StatusMovedPermanently, http.StatusFound, http.StatusMethodNotAllowed:
+			continue
+		case http.StatusUnauthorized:
+			return httpErr
+		case http.StatusTooManyRequests:
+			return &RateLimitError{RetryAfter: retryAfter}
+		case http.StatusForbidden:
+			if !isFinal {
+				continue
+			}
+			// Some servers return 403 on MKCOL when collection already exists; verify via OPTIONS.
+			if ok, optErr := c.checkOptionsOK(ctx, colURL.String()); optErr != nil {
+				return optErr
+			} else if ok {
+				continue
+			}
+			return httpErr
+		case http.StatusConflict:
+			if !isFinal {
+				continue
+			}
+			return httpErr
+		default:
+			if status >= 400 {
+				return httpErr
+			}
+		}
+	}
+	return nil
+}
+
+func (c *Client) checkOptionsOK(ctx context.Context, target string) (bool, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodOptions, target, nil)
+	if err != nil {
+		return false, err
+	}
+	c.applyAuth(req)
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		return false, readHTTPError(resp)
+	}
+	return resp.StatusCode < 400, nil
+}
+
+// TestConnection verifies reachability, credentials, and auto-creates missing folders.
 func (c *Client) TestConnection(ctx context.Context) error {
 	_, _, _, notFound, err := c.Pull(ctx, "")
 	if err != nil {
 		return err
 	}
 	if notFound {
-		// Try OPTIONS on parent directory to verify auth even before first upload.
+		if err := c.EnsureDirectory(ctx); err != nil {
+			return err
+		}
 		parent := parentURL(c.endpoint)
 		req, err := http.NewRequestWithContext(ctx, http.MethodOptions, parent, nil)
 		if err != nil {

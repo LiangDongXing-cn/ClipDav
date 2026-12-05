@@ -102,3 +102,84 @@ func TestPullPushAndCaching(t *testing.T) {
 		t.Fatalf("expected auth error, got %v", err)
 	}
 }
+
+func TestAutoCreateNestedDirectoryOnPushAndTestConnection(t *testing.T) {
+	var (
+		mu      sync.Mutex
+		dirs    = map[string]bool{"/dav/": true}
+		stored  []byte
+		mkcols  []string
+	)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.Method {
+		case "MKCOL":
+			mkcols = append(mkcols, r.URL.Path)
+			if r.URL.Path == "/dav/" {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			// Require parent to exist
+			if r.URL.Path == "/dav/Tools/" {
+				dirs["/dav/Tools/"] = true
+				w.WriteHeader(http.StatusCreated)
+				return
+			}
+			if r.URL.Path == "/dav/Tools/ClipDav/" {
+				if !dirs["/dav/Tools/"] {
+					w.WriteHeader(http.StatusConflict)
+					return
+				}
+				dirs["/dav/Tools/ClipDav/"] = true
+				w.WriteHeader(http.StatusCreated)
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+		case http.MethodGet:
+			if stored == nil {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(stored)
+		case http.MethodPut:
+			if !dirs["/dav/Tools/ClipDav/"] {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+			b, _ := io.ReadAll(r.Body)
+			stored = b
+			w.Header().Set("ETag", `"etag-nested"`)
+			w.WriteHeader(http.StatusCreated)
+		case http.MethodOptions:
+			w.WriteHeader(http.StatusOK)
+		}
+	}))
+	defer srv.Close()
+
+	c := NewClient(srv.URL+"/dav/Tools/ClipDav/clipdav-latest.json", "u", "p", 3*time.Second)
+	ctx := context.Background()
+
+	// Push before folder exists should auto-MKCOL and succeed.
+	tag, err := c.Push(ctx, []byte(`{"ok":true}`))
+	if err != nil || tag != `"etag-nested"` {
+		t.Fatalf("expected auto-MKCOL Push to succeed, got tag=%q err=%v", tag, err)
+	}
+	if !dirs["/dav/Tools/"] || !dirs["/dav/Tools/ClipDav/"] {
+		t.Fatalf("expected nested directories to be created, got dirs=%v mkcols=%v", dirs, mkcols)
+	}
+
+	// TestConnection on a fresh missing path should also auto-create folders.
+	mu.Lock()
+	dirs = map[string]bool{"/dav/": true}
+	stored = nil
+	mu.Unlock()
+	if err := c.TestConnection(ctx); err != nil {
+		t.Fatalf("TestConnection failed: %v", err)
+	}
+	if !dirs["/dav/Tools/ClipDav/"] {
+		t.Fatalf("expected TestConnection to auto-create nested folder")
+	}
+}

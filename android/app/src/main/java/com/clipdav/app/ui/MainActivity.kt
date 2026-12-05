@@ -3,6 +3,7 @@ package com.clipdav.app.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -203,17 +204,32 @@ class MainActivity : AppCompatActivity() {
             else -> R.string.auto_mode_off
         }
         binding.tvAutoModeStatus.setText(textRes)
+        val dotColorRes = if (overlayOk && accessOk) R.color.status_green else R.color.status_amber
+        ViewCompat.setBackgroundTintList(
+            binding.viewAutoDot,
+            ColorStateList.valueOf(ContextCompat.getColor(this, dotColorRes))
+        )
     }
 
     private fun refreshServiceButton() {
-        val running = ClipSyncForegroundService.latestSnapshot.running
+        val snapshot = ClipSyncForegroundService.latestSnapshot
+        val running = snapshot.running
         binding.btnToggleService.setText(
             if (running) R.string.btn_stop_service else R.string.btn_start_service
         )
         binding.tvServiceStatus.text = if (running) {
-            getString(R.string.service_status_running, ClipSyncForegroundService.latestSnapshot.summary)
+            getString(R.string.service_status_running, snapshot.summary)
         } else {
             getString(R.string.service_status_stopped)
         }
+        val dotColorRes = when {
+            !running || snapshot.paused -> R.color.status_amber
+            snapshot.summary == "同步失败" -> R.color.status_red
+            else -> R.color.status_green
+        }
+        ViewCompat.setBackgroundTintList(
+            binding.viewServiceDot,
+            ColorStateList.valueOf(ContextCompat.getColor(this, dotColorRes))
+        )
     }
 }

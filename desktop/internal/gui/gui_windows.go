@@ -25,36 +25,39 @@ import (
 const (
 	settingsClassName = "ClipDavSettingsWindow"
 
-	wsOverlapped   = 0x00000000
-	wsCaption      = 0x00C00000
-	wsSysMenu      = 0x00080000
-	wsMinimizeBox  = 0x00020000
-	wsVisible      = 0x10000000
-	wsChild        = 0x40000000
-	wsTabStop      = 0x00010000
-	wsBorder       = 0x00800000
-	wsExClientEdge = 0x00000200
+	wsOverlapped  = 0x00000000
+	wsCaption     = 0x00C00000
+	wsSysMenu     = 0x00080000
+	wsMinimizeBox = 0x00020000
+	wsVisible     = 0x10000000
+	wsChild       = 0x40000000
+	wsTabStop     = 0x00010000
 
 	esAutoHScroll = 0x0080
 	esPassword    = 0x0020
 	esNumber      = 0x2000
 
-	bsPushButton    = 0x00000000
-	bsDefPushButton = 0x00000001
-	bsAutoCheckBox  = 0x00000003
-	ssLeft          = 0x00000000
+	bsAutoCheckBox = 0x00000003
+	bsOwnerDraw    = 0x0000000B
+	ssLeft         = 0x00000000
 
-	bmGetCheck = 0x00F0
-	bmSetCheck = 0x00F1
-	bstChecked = 1
+	bmGetCheck  = 0x00F0
+	bmSetCheck  = 0x00F1
+	bstChecked  = 1
+	odsSelected = 0x0001
+	odsDisabled = 0x0004
 
 	emSetPasswordChar = 0x00CC
 
 	wmDestroy        = 0x0002
+	wmPaint          = 0x000F
 	wmClose          = 0x0010
+	wmEraseBkgnd     = 0x0014
+	wmDrawItem       = 0x002B
 	wmSetFont        = 0x0030
 	wmSetIcon        = 0x0080
 	wmCommand        = 0x0111
+	wmCtlColorEdit   = 0x0133
 	wmCtlColorStatic = 0x0138
 	wmApp            = 0x8000
 	wmAsyncTestDone  = wmApp + 10
@@ -66,13 +69,19 @@ const (
 	smCxScreen = 0
 	smCyScreen = 1
 
-	colorWindow    = 5
-	whiteBrush     = 0
 	transparentBk  = 1
+	opaqueBk       = 2
 	defaultCharset = 1
 	clearTypeQual  = 5
 	fwNormal       = 400
+	fwBold         = 700
 	idcArrow       = 32512
+	psSolid        = 0
+	nullBrush      = 5
+	dtCenter       = 0x0001
+	dtRight        = 0x0002
+	dtVCenter      = 0x0004
+	dtSingleLine   = 0x0020
 
 	idCancel      = 2
 	idEdURL       = 201
@@ -87,6 +96,29 @@ const (
 	idBtnSave     = 210
 	idBtnClose    = 211
 	idLblStatus   = 212
+	idLblField    = 300
+	idLblSection  = 301
+)
+
+func rgb(r, g, b byte) uintptr {
+	return uintptr(r) | uintptr(g)<<8 | uintptr(b)<<16
+}
+
+var (
+	colPrimary       = rgb(0x25, 0x63, 0xEB)
+	colPrimaryDark   = rgb(0x1D, 0x4E, 0xD8)
+	colHeaderSub     = rgb(0xDB, 0xEA, 0xFE)
+	colWhite         = rgb(0xFF, 0xFF, 0xFF)
+	colPageBg        = rgb(0xF1, 0xF5, 0xF9)
+	colCardBg        = rgb(0xFF, 0xFF, 0xFF)
+	colCardBorder    = rgb(0xE2, 0xE8, 0xF0)
+	colInputBorder   = rgb(0xCB, 0xD5, 0xE1)
+	colTextPrimary   = rgb(0x0F, 0x17, 0x2A)
+	colTextSecondary = rgb(0x64, 0x74, 0x8B)
+	colTextDisabled  = rgb(0x94, 0xA3, 0xB8)
+	colGreen         = rgb(0x16, 0xA3, 0x4A)
+	colAmber         = rgb(0xD9, 0x77, 0x06)
+	colRed           = rgb(0xDC, 0x26, 0x26)
 )
 
 var (
@@ -120,11 +152,30 @@ var (
 	procLoadCursorW               = user32.NewProc("LoadCursorW")
 	procCreateIconFromResEx       = user32.NewProc("CreateIconFromResourceEx")
 	procDestroyIcon               = user32.NewProc("DestroyIcon")
+	procGetClientRect             = user32.NewProc("GetClientRect")
+	procBeginPaint                = user32.NewProc("BeginPaint")
+	procEndPaint                  = user32.NewProc("EndPaint")
+	procInvalidateRect            = user32.NewProc("InvalidateRect")
+	procFillRect                  = user32.NewProc("FillRect")
+	procDrawTextW                 = user32.NewProc("DrawTextW")
+	procGetDlgCtrlID              = user32.NewProc("GetDlgCtrlID")
+	procAdjustWindowRectEx        = user32.NewProc("AdjustWindowRectEx")
 
-	procCreateFontW    = gdi32.NewProc("CreateFontW")
-	procDeleteObject   = gdi32.NewProc("DeleteObject")
-	procSetBkMode      = gdi32.NewProc("SetBkMode")
-	procGetStockObject = gdi32.NewProc("GetStockObject")
+	procCreateFontW            = gdi32.NewProc("CreateFontW")
+	procDeleteObject           = gdi32.NewProc("DeleteObject")
+	procSetBkMode              = gdi32.NewProc("SetBkMode")
+	procSetBkColor             = gdi32.NewProc("SetBkColor")
+	procSetTextColor           = gdi32.NewProc("SetTextColor")
+	procGetStockObject         = gdi32.NewProc("GetStockObject")
+	procCreateSolidBrush       = gdi32.NewProc("CreateSolidBrush")
+	procCreatePen              = gdi32.NewProc("CreatePen")
+	procSelectObject           = gdi32.NewProc("SelectObject")
+	procRoundRect              = gdi32.NewProc("RoundRect")
+	procEllipse                = gdi32.NewProc("Ellipse")
+	procCreateCompatibleDC     = gdi32.NewProc("CreateCompatibleDC")
+	procDeleteDC               = gdi32.NewProc("DeleteDC")
+	procCreateCompatibleBitmap = gdi32.NewProc("CreateCompatibleBitmap")
+	procBitBlt                 = gdi32.NewProc("BitBlt")
 
 	procGetModuleHandleW = kernel32.NewProc("GetModuleHandleW")
 )
@@ -148,6 +199,10 @@ type point struct {
 	X, Y int32
 }
 
+type rect struct {
+	Left, Top, Right, Bottom int32
+}
+
 type msg struct {
 	Hwnd    uintptr
 	Message uint32
@@ -155,6 +210,27 @@ type msg struct {
 	LParam  uintptr
 	Time    uint32
 	Pt      point
+}
+
+type paintStruct struct {
+	HDC        uintptr
+	FErase     int32
+	RcPaint    rect
+	FRestore   int32
+	FIncUpdate int32
+	Rgb        [32]byte
+}
+
+type drawItemStruct struct {
+	CtlType    uint32
+	CtlID      uint32
+	ItemID     uint32
+	ItemAction uint32
+	ItemState  uint32
+	HwndItem   uintptr
+	HDC        uintptr
+	RcItem     rect
+	ItemData   uintptr
 }
 
 // LaunchProcess starts the standalone settings GUI process (or focuses it if already open).
@@ -208,13 +284,36 @@ func findTrayWindow() uintptr {
 	return hwnd
 }
 
+type statusKind int
+
+const (
+	statusOK statusKind = iota
+	statusWarn
+	statusErr
+)
+
 type settingsState struct {
-	cfgPath   string
-	baseCfg   config.Config
-	autoMgr   autostart.Manager
-	hwnd      uintptr
-	hFont     uintptr
-	hIcon     uintptr
+	cfgPath    string
+	baseCfg    config.Config
+	autoMgr    autostart.Manager
+	hwnd       uintptr
+	hFont      uintptr
+	hFontBold  uintptr
+	hFontTitle uintptr
+	hFontSmall uintptr
+	hIcon      uintptr
+
+	cardBrush uintptr
+	pageBrush uintptr
+
+	scale func(int) int
+
+	headerH    int
+	card1Rect  rect
+	card2Rect  rect
+	inputRects []rect
+	dotRect    rect
+
 	edURL     uintptr
 	edUser    uintptr
 	edPass    uintptr
@@ -225,10 +324,14 @@ type settingsState struct {
 	chkAuto   uintptr
 	btnTest   uintptr
 	btnSave   uintptr
+	btnClose  uintptr
 	lblStatus uintptr
+
+	statusLevel statusKind
 
 	mu         sync.Mutex
 	testStatus string
+	testLevel  statusKind
 }
 
 // RunSettings runs the standalone Chinese Win32 Settings window until closed by the user.
@@ -255,6 +358,7 @@ func RunSettings(cfgPath string) error {
 		cfgPath: cfgPath,
 		baseCfg: cfg,
 		autoMgr: autostart.New(cfgPath),
+		scale:   scale,
 	}
 
 	hInst, _, _ := procGetModuleHandleW.Call(0)
@@ -264,35 +368,56 @@ func RunSettings(cfgPath string) error {
 		defer procDestroyIcon.Call(st.hIcon)
 	}
 
-	fontFace, _ := syscall.UTF16PtrFromString("Microsoft YaHei UI")
-	st.hFont, _, _ = procCreateFontW.Call(
-		uintptr(int32(-scale(15))),
-		0, 0, 0,
-		fwNormal,
-		0, 0, 0,
-		defaultCharset,
-		0, 0, clearTypeQual, 0,
-		uintptr(unsafe.Pointer(fontFace)),
-	)
-	if st.hFont != 0 {
-		defer procDeleteObject.Call(st.hFont)
-	}
+	st.hFont = createYaHeiFont(scale(14), fwNormal)
+	st.hFontBold = createYaHeiFont(scale(15), fwBold)
+	st.hFontTitle = createYaHeiFont(scale(20), fwBold)
+	st.hFontSmall = createYaHeiFont(scale(13), fwNormal)
+	defer deleteIfNonZero(st.hFont)
+	defer deleteIfNonZero(st.hFontBold)
+	defer deleteIfNonZero(st.hFontTitle)
+	defer deleteIfNonZero(st.hFontSmall)
+
+	st.cardBrush, _, _ = procCreateSolidBrush.Call(colCardBg)
+	st.pageBrush, _, _ = procCreateSolidBrush.Call(colPageBg)
+	defer deleteIfNonZero(st.cardBrush)
+	defer deleteIfNonZero(st.pageBrush)
 
 	className, _ := syscall.UTF16PtrFromString(settingsClassName)
 	titlePtr, _ := syscall.UTF16PtrFromString("ClipDav")
 
 	wndProc := syscall.NewCallback(func(hwnd uintptr, uMsg uint32, wParam, lParam uintptr) uintptr {
 		switch uMsg {
+		case wmEraseBkgnd:
+			return 1
+		case wmPaint:
+			st.onPaint(hwnd)
+			return 0
+		case wmCtlColorEdit:
+			procSetBkMode.Call(wParam, opaqueBk)
+			procSetBkColor.Call(wParam, colCardBg)
+			procSetTextColor.Call(wParam, colTextPrimary)
+			return st.cardBrush
 		case wmCtlColorStatic:
-			procSetBkMode.Call(wParam, transparentBk)
-			brush, _, _ := procGetStockObject.Call(whiteBrush)
-			return brush
+			procSetBkMode.Call(wParam, opaqueBk)
+			procSetBkColor.Call(wParam, colCardBg)
+			ctrlID, _, _ := procGetDlgCtrlID.Call(lParam)
+			if ctrlID == idLblField {
+				procSetTextColor.Call(wParam, colTextSecondary)
+			} else {
+				procSetTextColor.Call(wParam, colTextPrimary)
+			}
+			return st.cardBrush
+		case wmDrawItem:
+			st.onDrawItem((*drawItemStruct)(unsafe.Add(nil, lParam)))
+			return 1
 		case wmAsyncTestDone:
 			st.mu.Lock()
 			msgText := st.testStatus
+			lvl := st.testLevel
 			st.mu.Unlock()
-			setWindowText(st.lblStatus, msgText)
+			st.setStatus(msgText, lvl)
 			procEnableWindow.Call(st.btnTest, 1)
+			procInvalidateRect.Call(st.btnTest, 0, 0)
 			return 0
 		case wmCommand:
 			id := int(wParam & 0xFFFF)
@@ -320,13 +445,19 @@ func RunSettings(cfgPath string) error {
 		HIcon:         st.hIcon,
 		HIconSm:       st.hIcon,
 		HCursor:       hCursor,
-		HbrBackground: uintptr(colorWindow + 1),
+		HbrBackground: st.pageBrush,
 		LpszClassName: className,
 	}
 	procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc)))
 
-	winW := scale(500)
-	winH := scale(468)
+	clientW := scale(460)
+	clientH := scale(572)
+	style := uintptr(wsOverlapped | wsCaption | wsSysMenu | wsMinimizeBox | wsVisible)
+	adj := rect{0, 0, int32(clientW), int32(clientH)}
+	procAdjustWindowRectEx.Call(uintptr(unsafe.Pointer(&adj)), style, 0, 0)
+	winW := int(adj.Right - adj.Left)
+	winH := int(adj.Bottom - adj.Top)
+
 	scrW, _, _ := procGetSystemMetrics.Call(smCxScreen)
 	scrH, _, _ := procGetSystemMetrics.Call(smCyScreen)
 	posX := (int(scrW) - winW) / 2
@@ -338,7 +469,6 @@ func RunSettings(cfgPath string) error {
 		posY = 40
 	}
 
-	style := uintptr(wsOverlapped | wsCaption | wsSysMenu | wsMinimizeBox | wsVisible)
 	hwnd, _, err := procCreateWindowExW.Call(
 		0,
 		uintptr(unsafe.Pointer(className)),
@@ -356,7 +486,7 @@ func RunSettings(cfgPath string) error {
 		procSendMessageW.Call(hwnd, wmSetIcon, 1, st.hIcon)
 	}
 
-	st.buildControls(hInst, scale)
+	st.buildControls(hInst, clientW)
 	procShowWindow.Call(hwnd, swShow)
 	procSetForegroundWindow.Call(hwnd)
 	procSetFocus.Call(st.edURL)
@@ -376,85 +506,305 @@ func RunSettings(cfgPath string) error {
 	return nil
 }
 
-func (st *settingsState) buildControls(hInst uintptr, scale func(int) int) {
-	pad := scale(20)
-	fullW := scale(444)
-	labelH := scale(20)
-	editH := scale(28)
-	gapSmall := scale(4)
-	gapField := scale(10)
-	y := scale(16)
+func (st *settingsState) buildControls(hInst uintptr, clientW int) {
+	s := st.scale
+	outerPad := s(16)
+	innerPad := s(16)
+	cardW := clientW - outerPad*2
+	innerW := cardW - innerPad*2
+	cardX := outerPad
+	innerX := cardX + innerPad
 
-	createCtrl := func(exStyle uintptr, class string, text string, style uintptr, id int, x, cy, w, h int) uintptr {
+	st.headerH = s(52)
+
+	createCtrl := func(class string, text string, style uintptr, id int, font uintptr, x, y, w, h int) uintptr {
 		clsPtr, _ := syscall.UTF16PtrFromString(class)
 		txtPtr, _ := syscall.UTF16PtrFromString(text)
 		ctl, _, _ := procCreateWindowExW.Call(
-			exStyle,
+			0,
 			uintptr(unsafe.Pointer(clsPtr)),
 			uintptr(unsafe.Pointer(txtPtr)),
 			uintptr(wsChild|wsVisible)|style,
-			uintptr(x), uintptr(cy), uintptr(w), uintptr(h),
+			uintptr(x), uintptr(y), uintptr(w), uintptr(h),
 			st.hwnd,
 			uintptr(id),
 			hInst,
 			0,
 		)
-		if ctl != 0 && st.hFont != 0 {
-			procSendMessageW.Call(ctl, wmSetFont, st.hFont, 1)
+		if ctl != 0 && font != 0 {
+			procSendMessageW.Call(ctl, wmSetFont, font, 1)
 		}
 		return ctl
 	}
 
-	createCtrl(0, "STATIC", "设备 ID："+st.baseCfg.DeviceID, ssLeft, 0, pad, y, fullW, labelH)
-	y += labelH + gapField
+	addInput := func(text string, extraStyle uintptr, id int, x, y, w, boxH int) uintptr {
+		st.inputRects = append(st.inputRects, rect{
+			Left:   int32(x),
+			Top:    int32(y),
+			Right:  int32(x + w),
+			Bottom: int32(y + boxH),
+		})
+		padX := s(8)
+		padY := s(6)
+		return createCtrl("EDIT", text, wsTabStop|esAutoHScroll|extraStyle, id, st.hFont, x+padX, y+padY, w-padX*2, boxH-padY*2)
+	}
 
-	createCtrl(0, "STATIC", "WebDAV 地址", ssLeft, 0, pad, y, fullW, labelH)
+	// Card 1: 连接设置
+	c1Top := st.headerH + s(14)
+	y := c1Top + s(14)
+	createCtrl("STATIC", "连接设置", ssLeft, idLblSection, st.hFontBold, innerX, y, innerW, s(22))
+	y += s(30)
+
+	labelH := s(18)
+	boxH := s(30)
+	gapSmall := s(4)
+	gapField := s(10)
+
+	createCtrl("STATIC", "WebDAV 地址", ssLeft, idLblField, st.hFontSmall, innerX, y, innerW, labelH)
 	y += labelH + gapSmall
-	st.edURL = createCtrl(wsExClientEdge, "EDIT", st.baseCfg.WebDAVURL, wsBorder|wsTabStop|esAutoHScroll, idEdURL, pad, y, fullW, editH)
-	y += editH + gapField
+	st.edURL = addInput(st.baseCfg.WebDAVURL, 0, idEdURL, innerX, y, innerW, boxH)
+	y += boxH + gapField
 
-	createCtrl(0, "STATIC", "用户名", ssLeft, 0, pad, y, fullW, labelH)
+	createCtrl("STATIC", "用户名", ssLeft, idLblField, st.hFontSmall, innerX, y, innerW, labelH)
 	y += labelH + gapSmall
-	st.edUser = createCtrl(wsExClientEdge, "EDIT", st.baseCfg.Username, wsBorder|wsTabStop|esAutoHScroll, idEdUser, pad, y, fullW, editH)
-	y += editH + gapField
+	st.edUser = addInput(st.baseCfg.Username, 0, idEdUser, innerX, y, innerW, boxH)
+	y += boxH + gapField
 
-	showW := scale(64)
-	passW := fullW - showW - scale(8)
+	showW := s(54)
+	passW := innerW - showW - s(10)
 
-	createCtrl(0, "STATIC", "密码", ssLeft, 0, pad, y, fullW, labelH)
+	createCtrl("STATIC", "密码", ssLeft, idLblField, st.hFontSmall, innerX, y, innerW, labelH)
 	y += labelH + gapSmall
-	st.edPass = createCtrl(wsExClientEdge, "EDIT", st.baseCfg.Password, wsBorder|wsTabStop|esAutoHScroll|esPassword, idEdPass, pad, y, passW, editH)
-	st.chkPass = createCtrl(0, "BUTTON", "显示", wsTabStop|bsAutoCheckBox, idChkShowPass, pad+passW+scale(8), y+scale(3), showW, scale(22))
-	y += editH + gapField
+	st.edPass = addInput(st.baseCfg.Password, esPassword, idEdPass, innerX, y, passW, boxH)
+	st.chkPass = createCtrl("BUTTON", "显示", wsTabStop|bsAutoCheckBox, idChkShowPass, st.hFontSmall, innerX+passW+s(10), y+s(4), showW, s(22))
+	y += boxH + gapField
 
-	createCtrl(0, "STATIC", "加密口令", ssLeft, 0, pad, y, fullW, labelH)
+	createCtrl("STATIC", "加密口令", ssLeft, idLblField, st.hFontSmall, innerX, y, innerW, labelH)
 	y += labelH + gapSmall
-	st.edSecret = createCtrl(wsExClientEdge, "EDIT", st.baseCfg.SecretKey, wsBorder|wsTabStop|esAutoHScroll|esPassword, idEdSecret, pad, y, passW, editH)
-	st.chkSecret = createCtrl(0, "BUTTON", "显示", wsTabStop|bsAutoCheckBox, idChkShowSec, pad+passW+scale(8), y+scale(3), showW, scale(22))
-	y += editH + gapField
+	st.edSecret = addInput(st.baseCfg.SecretKey, esPassword, idEdSecret, innerX, y, passW, boxH)
+	st.chkSecret = createCtrl("BUTTON", "显示", wsTabStop|bsAutoCheckBox, idChkShowSec, st.hFontSmall, innerX+passW+s(10), y+s(4), showW, s(22))
+	y += boxH + gapField
 
-	createCtrl(0, "STATIC", "同步间隔 / 秒", ssLeft, 0, pad, y, fullW, labelH)
+	createCtrl("STATIC", "同步间隔 / 秒", ssLeft, idLblField, st.hFontSmall, innerX, y, s(150), labelH)
 	y += labelH + gapSmall
-	st.edPoll = createCtrl(wsExClientEdge, "EDIT", strconv.Itoa(st.baseCfg.PollIntervalSec), wsBorder|wsTabStop|esNumber, idEdInterval, pad, y, scale(120), editH)
-	st.chkAuto = createCtrl(0, "BUTTON", "开机自启", wsTabStop|bsAutoCheckBox, idChkAuto, pad+scale(140), y+scale(3), fullW-scale(140), scale(22))
+	st.edPoll = addInput(strconv.Itoa(st.baseCfg.PollIntervalSec), esNumber, idEdInterval, innerX, y, s(120), boxH)
+	st.chkAuto = createCtrl("BUTTON", "开机自启", wsTabStop|bsAutoCheckBox, idChkAuto, st.hFont, innerX+s(140), y+s(4), innerW-s(140), s(22))
 	if on, err := st.autoMgr.IsEnabled(); err == nil && on {
 		procSendMessageW.Call(st.chkAuto, bmSetCheck, bstChecked, 0)
 	}
-	y += editH + scale(16)
+	y += boxH + s(16)
 
-	btnW := scale(138)
-	btnGap := scale(15)
-	btnH := scale(34)
-	st.btnTest = createCtrl(0, "BUTTON", "测试连接", wsTabStop|bsPushButton, idBtnTest, pad, y, btnW, btnH)
-	st.btnSave = createCtrl(0, "BUTTON", "保存", wsTabStop|bsDefPushButton, idBtnSave, pad+btnW+btnGap, y, btnW, btnH)
-	createCtrl(0, "BUTTON", "关闭", wsTabStop|bsPushButton, idBtnClose, pad+2*(btnW+btnGap), y, btnW, btnH)
-	y += btnH + scale(12)
+	btnGap := s(10)
+	halfBtnW := (innerW - btnGap) / 2
+	btnH := s(36)
+	st.btnTest = createCtrl("BUTTON", "测试连接", wsTabStop|bsOwnerDraw, idBtnTest, st.hFont, innerX, y, halfBtnW, btnH)
+	st.btnSave = createCtrl("BUTTON", "保存", wsTabStop|bsOwnerDraw, idBtnSave, st.hFontBold, innerX+halfBtnW+btnGap, y, halfBtnW, btnH)
+	y += btnH + s(16)
 
-	serviceState := "状态：未启动"
-	if findTrayWindow() != 0 {
-		serviceState = "状态：运行中"
+	st.card1Rect = rect{
+		Left:   int32(cardX),
+		Top:    int32(c1Top),
+		Right:  int32(cardX + cardW),
+		Bottom: int32(y),
 	}
-	st.lblStatus = createCtrl(0, "STATIC", serviceState, ssLeft, idLblStatus, pad, y, fullW, scale(22))
+
+	// Card 2: 运行状态
+	c2Top := y + s(12)
+	y2 := c2Top + s(14)
+	createCtrl("STATIC", "运行状态", ssLeft, idLblSection, st.hFontBold, innerX, y2, innerW, s(22))
+	y2 += s(28)
+
+	dotSize := s(10)
+	dotY := y2 + s(5)
+	st.dotRect = rect{
+		Left:   int32(innerX),
+		Top:    int32(dotY),
+		Right:  int32(innerX + dotSize),
+		Bottom: int32(dotY + dotSize),
+	}
+
+	serviceText := "状态：未启动"
+	st.statusLevel = statusWarn
+	if findTrayWindow() != 0 {
+		serviceText = "状态：运行中"
+		st.statusLevel = statusOK
+	}
+	st.lblStatus = createCtrl("STATIC", serviceText, ssLeft, idLblStatus, st.hFont, innerX+dotSize+s(8), y2, innerW-dotSize-s(8), s(22))
+	y2 += s(30)
+
+	st.btnClose = createCtrl("BUTTON", "关闭", wsTabStop|bsOwnerDraw, idBtnClose, st.hFont, innerX, y2, innerW, btnH)
+	y2 += btnH + s(14)
+
+	st.card2Rect = rect{
+		Left:   int32(cardX),
+		Top:    int32(c2Top),
+		Right:  int32(cardX + cardW),
+		Bottom: int32(y2),
+	}
+}
+
+func (st *settingsState) onPaint(hwnd uintptr) {
+	var ps paintStruct
+	hdc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+	if hdc == 0 {
+		return
+	}
+	defer procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+
+	var rc rect
+	procGetClientRect.Call(hwnd, uintptr(unsafe.Pointer(&rc)))
+	w := int(rc.Right - rc.Left)
+	h := int(rc.Bottom - rc.Top)
+	if w <= 0 || h <= 0 {
+		return
+	}
+
+	memDC, _, _ := procCreateCompatibleDC.Call(hdc)
+	if memDC == 0 {
+		return
+	}
+	defer procDeleteDC.Call(memDC)
+
+	memBmp, _, _ := procCreateCompatibleBitmap.Call(hdc, uintptr(w), uintptr(h))
+	if memBmp == 0 {
+		return
+	}
+	defer procDeleteObject.Call(memBmp)
+
+	oldBmp, _, _ := procSelectObject.Call(memDC, memBmp)
+	defer procSelectObject.Call(memDC, oldBmp)
+
+	// 1. Page background
+	procFillRect.Call(memDC, uintptr(unsafe.Pointer(&rc)), st.pageBrush)
+
+	// 2. Top #2563EB header bar
+	hdrBrush, _, _ := procCreateSolidBrush.Call(colPrimary)
+	hdrRc := rect{0, 0, rc.Right, int32(st.headerH)}
+	procFillRect.Call(memDC, uintptr(unsafe.Pointer(&hdrRc)), hdrBrush)
+	procDeleteObject.Call(hdrBrush)
+
+	procSetBkMode.Call(memDC, transparentBk)
+	s := st.scale
+
+	// Header title ("ClipDav")
+	oldFont, _, _ := procSelectObject.Call(memDC, st.hFontTitle)
+	procSetTextColor.Call(memDC, colWhite)
+	titleRc := rect{int32(s(18)), 0, int32(w / 2), int32(st.headerH)}
+	titleTxt, _ := syscall.UTF16PtrFromString("ClipDav")
+	procDrawTextW.Call(memDC, uintptr(unsafe.Pointer(titleTxt)), ^uintptr(0), uintptr(unsafe.Pointer(&titleRc)), dtVCenter|dtSingleLine)
+
+	// Header device ID right-aligned
+	procSelectObject.Call(memDC, st.hFontSmall)
+	procSetTextColor.Call(memDC, colHeaderSub)
+	devRc := rect{int32(w / 3), 0, int32(w - s(18)), int32(st.headerH)}
+	devTxt, _ := syscall.UTF16PtrFromString("设备 ID：" + st.baseCfg.DeviceID)
+	procDrawTextW.Call(memDC, uintptr(unsafe.Pointer(devTxt)), ^uintptr(0), uintptr(unsafe.Pointer(&devRc)), dtRight|dtVCenter|dtSingleLine)
+	procSelectObject.Call(memDC, oldFont)
+
+	// 3. Cards & input outlines
+	cardPen, _, _ := procCreatePen.Call(psSolid, 1, colCardBorder)
+	oldPen, _, _ := procSelectObject.Call(memDC, cardPen)
+	oldBrush, _, _ := procSelectObject.Call(memDC, st.cardBrush)
+
+	radius := s(12)
+	procRoundRect.Call(memDC, uintptr(st.card1Rect.Left), uintptr(st.card1Rect.Top), uintptr(st.card1Rect.Right), uintptr(st.card1Rect.Bottom), uintptr(radius), uintptr(radius))
+	procRoundRect.Call(memDC, uintptr(st.card2Rect.Left), uintptr(st.card2Rect.Top), uintptr(st.card2Rect.Right), uintptr(st.card2Rect.Bottom), uintptr(radius), uintptr(radius))
+
+	inputPen, _, _ := procCreatePen.Call(psSolid, 1, colInputBorder)
+	procSelectObject.Call(memDC, inputPen)
+	inRadius := s(6)
+	for _, ir := range st.inputRects {
+		procRoundRect.Call(memDC, uintptr(ir.Left), uintptr(ir.Top), uintptr(ir.Right), uintptr(ir.Bottom), uintptr(inRadius), uintptr(inRadius))
+	}
+
+	// 4. Status dot in Card 2
+	dotCol := colAmber
+	switch st.statusLevel {
+	case statusOK:
+		dotCol = colGreen
+	case statusErr:
+		dotCol = colRed
+	}
+	dotBrush, _, _ := procCreateSolidBrush.Call(dotCol)
+	dotPen, _, _ := procCreatePen.Call(psSolid, 1, dotCol)
+	procSelectObject.Call(memDC, dotBrush)
+	procSelectObject.Call(memDC, dotPen)
+	procEllipse.Call(memDC, uintptr(st.dotRect.Left), uintptr(st.dotRect.Top), uintptr(st.dotRect.Right), uintptr(st.dotRect.Bottom))
+
+	procSelectObject.Call(memDC, oldPen)
+	procSelectObject.Call(memDC, oldBrush)
+	procDeleteObject.Call(cardPen)
+	procDeleteObject.Call(inputPen)
+	procDeleteObject.Call(dotBrush)
+	procDeleteObject.Call(dotPen)
+
+	procBitBlt.Call(hdc, 0, 0, uintptr(w), uintptr(h), memDC, 0, 0, 0x00CC0020) // SRCCOPY
+}
+
+func (st *settingsState) onDrawItem(dis *drawItemStruct) {
+	if dis == nil || dis.HDC == 0 {
+		return
+	}
+	dc := dis.HDC
+	rc := dis.RcItem
+	pressed := (dis.ItemState & odsSelected) != 0
+	disabled := (dis.ItemState & odsDisabled) != 0
+	isPrimary := dis.CtlID == idBtnSave
+
+	// Fill corners cleanly with card background
+	procFillRect.Call(dc, uintptr(unsafe.Pointer(&rc)), st.cardBrush)
+
+	bgCol := colCardBg
+	borderCol := colInputBorder
+	txtCol := colTextPrimary
+	if isPrimary {
+		bgCol = colPrimary
+		borderCol = colPrimary
+		txtCol = colWhite
+		if pressed {
+			bgCol = colPrimaryDark
+			borderCol = colPrimaryDark
+		}
+	} else {
+		if pressed {
+			bgCol = colPageBg
+		}
+		if disabled {
+			txtCol = colTextDisabled
+		}
+	}
+
+	brush, _, _ := procCreateSolidBrush.Call(bgCol)
+	pen, _, _ := procCreatePen.Call(psSolid, 1, borderCol)
+	oldBrush, _, _ := procSelectObject.Call(dc, brush)
+	oldPen, _, _ := procSelectObject.Call(dc, pen)
+
+	r := st.scale(8)
+	procRoundRect.Call(dc, uintptr(rc.Left), uintptr(rc.Top), uintptr(rc.Right), uintptr(rc.Bottom), uintptr(r), uintptr(r))
+
+	procSelectObject.Call(dc, oldBrush)
+	procSelectObject.Call(dc, oldPen)
+	procDeleteObject.Call(brush)
+	procDeleteObject.Call(pen)
+
+	font := st.hFont
+	if isPrimary {
+		font = st.hFontBold
+	}
+	oldFont, _, _ := procSelectObject.Call(dc, font)
+	procSetBkMode.Call(dc, transparentBk)
+	procSetTextColor.Call(dc, txtCol)
+
+	label := getWindowText(dis.HwndItem)
+	txtPtr, _ := syscall.UTF16PtrFromString(label)
+	procDrawTextW.Call(dc, uintptr(unsafe.Pointer(txtPtr)), ^uintptr(0), uintptr(unsafe.Pointer(&rc)), dtCenter|dtVCenter|dtSingleLine)
+	procSelectObject.Call(dc, oldFont)
+}
+
+func (st *settingsState) setStatus(text string, level statusKind) {
+	st.statusLevel = level
+	setWindowText(st.lblStatus, text)
+	procInvalidateRect.Call(st.hwnd, uintptr(unsafe.Pointer(&st.dotRect)), 0)
 }
 
 func (st *settingsState) collectConfig() (config.Config, error) {
@@ -489,16 +839,17 @@ func (st *settingsState) handleClick(id int) {
 	case idBtnTest:
 		cfg, err := st.collectConfig()
 		if err != nil {
-			setWindowText(st.lblStatus, err.Error())
+			st.setStatus(err.Error(), statusErr)
 			return
 		}
 		endpoint, err := cfg.ResolveEndpointURL()
 		if err != nil {
-			setWindowText(st.lblStatus, err.Error())
+			st.setStatus(err.Error(), statusErr)
 			return
 		}
 		procEnableWindow.Call(st.btnTest, 0)
-		setWindowText(st.lblStatus, "测试中...")
+		procInvalidateRect.Call(st.btnTest, 0, 0)
+		st.setStatus("测试中...", statusWarn)
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.TimeoutSec)*time.Second)
 			defer cancel()
@@ -507,8 +858,10 @@ func (st *settingsState) handleClick(id int) {
 			st.mu.Lock()
 			if err != nil {
 				st.testStatus = "连接失败：" + err.Error()
+				st.testLevel = statusErr
 			} else {
 				st.testStatus = "连接成功"
+				st.testLevel = statusOK
 			}
 			st.mu.Unlock()
 			procPostMessageW.Call(st.hwnd, wmAsyncTestDone, 0, 0)
@@ -516,11 +869,11 @@ func (st *settingsState) handleClick(id int) {
 	case idBtnSave:
 		cfg, err := st.collectConfig()
 		if err != nil {
-			setWindowText(st.lblStatus, err.Error())
+			st.setStatus(err.Error(), statusErr)
 			return
 		}
 		if err := config.Save(st.cfgPath, cfg); err != nil {
-			setWindowText(st.lblStatus, "保存失败："+err.Error())
+			st.setStatus("保存失败："+err.Error(), statusErr)
 			return
 		}
 		st.baseCfg = cfg
@@ -534,11 +887,11 @@ func (st *settingsState) handleClick(id int) {
 
 		if trayHwnd := findTrayWindow(); trayHwnd != 0 {
 			procPostMessageW.Call(trayHwnd, tray.WMReloadConfig, 0, 0)
-			setWindowText(st.lblStatus, "已保存")
+			st.setStatus("已保存", statusOK)
 		} else if err := LaunchServiceProcess(st.cfgPath); err != nil {
-			setWindowText(st.lblStatus, "已保存，启动失败："+err.Error())
+			st.setStatus("已保存，启动失败："+err.Error(), statusErr)
 		} else {
-			setWindowText(st.lblStatus, "已保存，服务已启动")
+			st.setStatus("已保存，服务已启动", statusOK)
 		}
 	case idBtnClose, idCancel:
 		procPostMessageW.Call(st.hwnd, wmClose, 0, 0)
@@ -574,9 +927,28 @@ func setWindowText(hwnd uintptr, text string) {
 	procSetWindowTextW.Call(hwnd, uintptr(unsafe.Pointer(p)))
 }
 
+func createYaHeiFont(height int, weight int) uintptr {
+	face, _ := syscall.UTF16PtrFromString("Microsoft YaHei UI")
+	h, _, _ := procCreateFontW.Call(
+		uintptr(int32(-height)),
+		0, 0, 0,
+		uintptr(weight),
+		0, 0, 0,
+		defaultCharset,
+		0, 0, clearTypeQual, 0,
+		uintptr(unsafe.Pointer(face)),
+	)
+	return h
+}
+
+func deleteIfNonZero(h uintptr) {
+	if h != 0 {
+		procDeleteObject.Call(h)
+	}
+}
+
 func enableDPIAwareness() {
 	if procSetProcessDpiAwarenessCtx.Find() == nil {
-		// DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 == (HANDLE)-4
 		r, _, _ := procSetProcessDpiAwarenessCtx.Call(^uintptr(3))
 		if r != 0 {
 			return

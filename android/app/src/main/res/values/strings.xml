@@ -18,6 +18,8 @@
     <string name="hint_poll_interval">同步间隔 / 秒</string>
     <string name="label_boot_autostart">开机自启</string>
     <string name="label_device_id_value">设备 ID：%1$s</string>
+    <string name="section_connection">连接设置</string>
+    <string name="section_status">运行状态</string>
 
     <string name="btn_save">保存</string>
     <string name="btn_test_connection">测试连接</string>
