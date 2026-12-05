@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"sync"
 
 	"github.com/godbus/dbus/v5"
@@ -165,7 +166,7 @@ func (t *linuxTray) Run(ctx context.Context) error {
 		},
 	}), menuObjectPath, "org.freedesktop.DBus.Introspectable")
 
-	serviceName := fmt.Sprintf("org.kde.StatusNotifierItem-%d-1", conn.Names()[0])
+	serviceName := fmt.Sprintf("org.kde.StatusNotifierItem-%d-1", os.Getpid())
 	if _, err := conn.RequestName(serviceName, dbus.NameFlagDoNotQueue); err == nil {
 		watcher := conn.Object("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher")
 		if call := watcher.Call("org.kde.StatusNotifierWatcher.RegisterStatusNotifierItem", 0, serviceName); call.Err != nil {
