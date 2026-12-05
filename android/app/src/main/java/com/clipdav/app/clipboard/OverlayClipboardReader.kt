@@ -61,9 +61,13 @@ object OverlayClipboardReader {
 
             val completed = AtomicBoolean(false)
             lateinit var focusListener: ViewTreeObserver.OnWindowFocusChangeListener
+            lateinit var fallbackRunnable: Runnable
+            lateinit var safetyRunnable: Runnable
 
             fun finishCapture() {
                 if (!completed.compareAndSet(false, true)) return
+                mainHandler.removeCallbacks(fallbackRunnable)
+                mainHandler.removeCallbacks(safetyRunnable)
                 val text = try {
                     SystemClipboardHelper(appContext).readTextForeground()
                 } catch (_: Throwable) {
@@ -83,19 +87,23 @@ object OverlayClipboardReader {
 
             focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
                 if (hasFocus) {
-                    mainHandler.post { finishCapture() }
+                    finishCapture()
                 }
             }
+            fallbackRunnable = Runnable { finishCapture() }
+            safetyRunnable = Runnable { finishCapture() }
 
             try {
                 view.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
                 wm.addView(view, params)
                 view.requestFocus()
                 // Fallback for OEM ROMs that delay or skip OnWindowFocusChangeListener.
-                mainHandler.postDelayed({ finishCapture() }, 140L)
-                // Hard safety timeout so a 1px window can never stay attached.
-                mainHandler.postDelayed({ finishCapture() }, 350L)
+                mainHandler.postDelayed(fallbackRunnable, 100L)
+                // Hard safety timeout so a 0x0 window can never stay attached.
+                mainHandler.postDelayed(safetyRunnable, 250L)
             } catch (_: Throwable) {
+                mainHandler.removeCallbacks(fallbackRunnable)
+                mainHandler.removeCallbacks(safetyRunnable)
                 try {
                     wm.removeViewImmediate(view)
                 } catch (_: Throwable) {

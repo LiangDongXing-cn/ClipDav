@@ -66,8 +66,14 @@ const (
 	swRestore = 9
 	swShow    = 5
 
-	smCxScreen = 0
-	smCyScreen = 1
+	smCxScreen     = 0
+	smCyScreen     = 1
+	smCxIcon       = 11
+	smCyIcon       = 12
+	smCxSmIcon     = 49
+	smCySmIcon     = 50
+	imageIcon      = 1
+	lrDefaultColor = 0x0000
 
 	transparentBk  = 1
 	opaqueBk       = 2
@@ -150,6 +156,7 @@ var (
 	procEnableWindow              = user32.NewProc("EnableWindow")
 	procSetFocus                  = user32.NewProc("SetFocus")
 	procLoadCursorW               = user32.NewProc("LoadCursorW")
+	procLoadImageW                = user32.NewProc("LoadImageW")
 	procCreateIconFromResEx       = user32.NewProc("CreateIconFromResourceEx")
 	procDestroyIcon               = user32.NewProc("DestroyIcon")
 	procGetClientRect             = user32.NewProc("GetClientRect")
@@ -301,7 +308,8 @@ type settingsState struct {
 	hFontBold  uintptr
 	hFontTitle uintptr
 	hFontSmall uintptr
-	hIcon      uintptr
+	hIconBig   uintptr
+	hIconSm    uintptr
 
 	cardBrush uintptr
 	pageBrush uintptr
@@ -363,9 +371,12 @@ func RunSettings(cfgPath string) error {
 
 	hInst, _, _ := procGetModuleHandleW.Call(0)
 	hCursor, _, _ := procLoadCursorW.Call(0, idcArrow)
-	st.hIcon = loadAppIcon()
-	if st.hIcon != 0 {
-		defer procDestroyIcon.Call(st.hIcon)
+	st.hIconBig, st.hIconSm = loadAppIcons(hInst)
+	if st.hIconBig != 0 {
+		defer procDestroyIcon.Call(st.hIconBig)
+	}
+	if st.hIconSm != 0 && st.hIconSm != st.hIconBig {
+		defer procDestroyIcon.Call(st.hIconSm)
 	}
 
 	st.hFont = createYaHeiFont(scale(14), fwNormal)
@@ -442,8 +453,8 @@ func RunSettings(cfgPath string) error {
 		CbSize:        uint32(unsafe.Sizeof(wndClassExW{})),
 		LpfnWndProc:   wndProc,
 		HInstance:     hInst,
-		HIcon:         st.hIcon,
-		HIconSm:       st.hIcon,
+		HIcon:         st.hIconBig,
+		HIconSm:       st.hIconSm,
 		HCursor:       hCursor,
 		HbrBackground: st.pageBrush,
 		LpszClassName: className,
@@ -481,9 +492,11 @@ func RunSettings(cfgPath string) error {
 		return fmt.Errorf("CreateWindowExW failed: %w", err)
 	}
 	st.hwnd = hwnd
-	if st.hIcon != 0 {
-		procSendMessageW.Call(hwnd, wmSetIcon, 0, st.hIcon)
-		procSendMessageW.Call(hwnd, wmSetIcon, 1, st.hIcon)
+	if st.hIconSm != 0 {
+		procSendMessageW.Call(hwnd, wmSetIcon, 0, st.hIconSm)
+	}
+	if st.hIconBig != 0 {
+		procSendMessageW.Call(hwnd, wmSetIcon, 1, st.hIconBig)
 	}
 
 	st.buildControls(hInst, clientW)
@@ -969,7 +982,28 @@ func getSystemDPI() int {
 	return 96
 }
 
-func loadAppIcon() uintptr {
+func loadAppIcons(hInst uintptr) (big, small uintptr) {
+	if hInst != 0 && procLoadImageW.Find() == nil {
+		cxBig, _, _ := procGetSystemMetrics.Call(smCxIcon)
+		cyBig, _, _ := procGetSystemMetrics.Call(smCyIcon)
+		cxSm, _, _ := procGetSystemMetrics.Call(smCxSmIcon)
+		cySm, _, _ := procGetSystemMetrics.Call(smCySmIcon)
+		big, _, _ = procLoadImageW.Call(hInst, 1, imageIcon, cxBig, cyBig, lrDefaultColor)
+		small, _, _ = procLoadImageW.Call(hInst, 1, imageIcon, cxSm, cySm, lrDefaultColor)
+	}
+	if big == 0 || small == 0 {
+		fallback := createRuntimeIcon()
+		if big == 0 {
+			big = fallback
+		}
+		if small == 0 {
+			small = fallback
+		}
+	}
+	return big, small
+}
+
+func createRuntimeIcon() uintptr {
 	pngBytes, err := tray.RenderPNG(syncer.StateConnected)
 	if err != nil || len(pngBytes) == 0 {
 		return 0

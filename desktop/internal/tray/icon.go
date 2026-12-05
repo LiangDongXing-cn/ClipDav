@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 
 	"clipdav/internal/syncer"
 )
@@ -24,56 +25,100 @@ func stateColor(state syncer.State) color.NRGBA {
 	}
 }
 
-func renderClipboardImage(state syncer.State) *image.NRGBA {
-	const size = 32
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	bg := stateColor(state)
-	white := color.NRGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0xFF}
-	clip := color.NRGBA{R: 0xE2, G: 0xE8, B: 0xF0, A: 0xFF}
+func insideRoundRect(x, y, x0, y0, x1, y1, r float64) bool {
+	if x < x0 || x > x1 || y < y0 || y > y1 {
+		return false
+	}
+	cx, cy := x, y
+	if x < x0+r {
+		cx = x0 + r
+	} else if x > x1-r {
+		cx = x1 - r
+	}
+	if y < y0+r {
+		cy = y0 + r
+	} else if y > y1-r {
+		cy = y1 - r
+	}
+	dx := x - cx
+	dy := y - cy
+	return dx*dx+dy*dy <= r*r
+}
 
-	fillRect := func(x0, y0, x1, y1 int, c color.NRGBA) {
-		for y := y0; y < y1; y++ {
-			for x := x0; x < x1; x++ {
-				if x >= 0 && x < size && y >= 0 && y < size {
-					img.SetNRGBA(x, y, c)
+// RenderImage renders the unified rounded-square ClipDav clipboard icon at size x size.
+func RenderImage(size int, bg color.NRGBA) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, size, size))
+	if size <= 0 {
+		return img
+	}
+
+	const sub = 4
+	const invSubSamples = 1.0 / float64(sub*sub)
+	fs := float64(size)
+
+	// Map Android 72x72 safe-zone box [18..90] onto [0.04..0.96] of the icon canvas.
+	toAndroid := func(px, py float64) (float64, float64) {
+		nx := px / fs
+		ny := py / fs
+		ax := 18.0 + ((nx-0.04)/0.92)*72.0
+		ay := 18.0 + ((ny-0.04)/0.92)*72.0
+		return ax, ay
+	}
+
+	badgeR := 0.20 * fs
+	badgeMin := 0.04 * fs
+	badgeMax := 0.96 * fs
+
+	for y := 0; y < size; y++ {
+		for x := 0; x < size; x++ {
+			var bgCov, fgCov float64
+			for sy := 0; sy < sub; sy++ {
+				py := float64(y) + (float64(sy)+0.5)/float64(sub)
+				for sx := 0; sx < sub; sx++ {
+					px := float64(x) + (float64(sx)+0.5)/float64(sub)
+					if !insideRoundRect(px, py, badgeMin, badgeMin, badgeMax, badgeMax, badgeR) {
+						continue
+					}
+					bgCov += invSubSamples
+
+					ax, ay := toAndroid(px, py)
+					inOuter := insideRoundRect(ax, ay, 33, 34, 75, 78, 5)
+					inInner := insideRoundRect(ax, ay, 37.5, 38.5, 70.5, 73.5, 2)
+					inTopGap := ax >= 41 && ax <= 67 && ay >= 29 && ay <= 42
+					inFrame := inOuter && !inInner && !inTopGap
+
+					inClip := insideRoundRect(ax, ay, 43.5, 29, 64.5, 40, 3.5)
+					inLine1 := insideRoundRect(ax, ay, 43, 46.5, 65, 50.5, 2)
+					inLine2 := insideRoundRect(ax, ay, 43, 54.5, 65, 58.5, 2)
+					inLine3 := insideRoundRect(ax, ay, 43, 62.5, 58, 66.5, 2)
+
+					if inFrame || inClip || inLine1 || inLine2 || inLine3 {
+						fgCov += invSubSamples
+					}
 				}
 			}
+
+			if bgCov <= 0 {
+				continue
+			}
+
+			t := fgCov / bgCov
+			if t > 1 {
+				t = 1
+			}
+			r := uint8(math.Round(float64(bg.R)*(1-t) + 255*t))
+			g := uint8(math.Round(float64(bg.G)*(1-t) + 255*t))
+			b := uint8(math.Round(float64(bg.B)*(1-t) + 255*t))
+			a := uint8(math.Round(float64(bg.A) * bgCov))
+			img.SetNRGBA(x, y, color.NRGBA{R: r, G: g, B: b, A: a})
 		}
 	}
-
-	// Rounded badge background (2..30)
-	for y := 2; y < size-2; y++ {
-		for x := 2; x < size-2; x++ {
-			// trim 2px corners
-			dx := 0
-			dy := 0
-			if x < 5 {
-				dx = 5 - x
-			} else if x >= size-5 {
-				dx = x - (size - 6)
-			}
-			if y < 5 {
-				dy = 5 - y
-			} else if y >= size-5 {
-				dy = y - (size - 6)
-			}
-			if dx*dx+dy*dy <= 10 {
-				img.SetNRGBA(x, y, bg)
-			}
-		}
-	}
-
-	// Clipboard sheet outline
-	fillRect(9, 8, 23, 25, white)
-	fillRect(11, 10, 21, 23, bg)
-	// Top clip bar
-	fillRect(12, 6, 20, 10, clip)
-	// Text lines inside clipboard
-	fillRect(13, 13, 19, 15, white)
-	fillRect(13, 17, 19, 19, white)
-	fillRect(13, 20, 17, 22, white)
 
 	return img
+}
+
+func renderClipboardImage(state syncer.State) *image.NRGBA {
+	return RenderImage(32, stateColor(state))
 }
 
 // RenderPNG encodes the 32x32 state icon as PNG bytes.

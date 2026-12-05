@@ -1,5 +1,5 @@
 ﻿#ifndef AppVersion
-  #define AppVersion "1.0.9"
+  #define AppVersion "1.0.10"
 #endif
 
 [Setup]
@@ -19,6 +19,8 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 AppMutex=Local\ClipDavSingleInstance
+SetupIconFile=..\assets\clipdav.ico
+UninstallDisplayIcon={app}\clipdav.exe
 
 [Languages]
 Name: "chinesesimplified"; MessagesFile: "compiler:Default.isl"

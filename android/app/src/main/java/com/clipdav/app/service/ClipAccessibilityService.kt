@@ -13,8 +13,8 @@ import com.clipdav.app.config.AppConfig
 
 /**
  * Listens for copy events and app switches to capture clipboard changes via a brief
- * transparent overlay window, while never stealing focus when an input method (IME)
- * or its clipboard panel is visible.
+ * transparent overlay window, while never stealing focus when an input box or input
+ * method (IME) is active or recently interacted with.
  */
 class ClipAccessibilityService : AccessibilityService() {
 
@@ -24,6 +24,8 @@ class ClipAccessibilityService : AccessibilityService() {
     private var lastForegroundPackage: String = ""
     private var pendingReadAfterImeClose: Boolean = false
     private var lastReviveAtMs: Long = 0
+    private var lastInputInteractionAtMs: Long = 0
+    private var lastImeSeenAtMs: Long = 0
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -55,43 +57,66 @@ class ClipAccessibilityService : AccessibilityService() {
         if (!Settings.canDrawOverlays(this)) return
 
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
-            if (pendingReadAfterImeClose && !isInputMethodVisible()) {
+            if (isInputMethodVisible()) {
+                lastImeSeenAtMs = System.currentTimeMillis()
+                cancelPending()
+                return
+            }
+            if (pendingReadAfterImeClose) {
+                if (System.currentTimeMillis() - lastInputInteractionAtMs < 1_800L) {
+                    return
+                }
                 pendingReadAfterImeClose = false
-                scheduleCapture(150L)
+                scheduleCapture(650L)
             }
             return
         }
 
         val pkg = event.packageName?.toString()?.lowercase().orEmpty()
         if (pkg.isEmpty() || pkg == packageName.lowercase()) return
-        if (isInputMethodPackage(pkg)) return
+        if (isInputMethodPackage(pkg)) {
+            lastImeSeenAtMs = System.currentTimeMillis()
+            cancelPending()
+            return
+        }
 
         when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
+                if (isEditableClass(event)) {
+                    lastInputInteractionAtMs = System.currentTimeMillis()
+                    cancelPending()
+                }
+            }
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> {
                 if (!containsCopyKeyword(event)) return
-                if (isInputMethodVisible()) {
+                if (isInputMethodOrInputBusy()) {
                     pendingReadAfterImeClose = true
                     return
                 }
-                scheduleCapture(120L)
+                scheduleCapture(140L)
             }
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
-                if (!containsCopyKeyword(event)) return
-                if (isInputMethodVisible()) {
+                val hasCopy = containsCopyKeyword(event)
+                if (isEditableClass(event) && !hasCopy) {
+                    lastInputInteractionAtMs = System.currentTimeMillis()
+                    cancelPending()
+                    return
+                }
+                if (!hasCopy) return
+                if (isInputMethodOrInputBusy()) {
                     pendingReadAfterImeClose = true
                     return
                 }
                 scheduleCapture(180L)
             }
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                // Only capture on actual foreground app switches, never on in-app popups or IME panels.
-                if (pkg == lastForegroundPackage) return
+                if (isTransientSystemPackage(pkg) || pkg == lastForegroundPackage) return
                 lastForegroundPackage = pkg
-                if (isInputMethodVisible()) {
+                if (isInputMethodOrInputBusy()) {
                     pendingReadAfterImeClose = true
                     return
                 }
-                scheduleCapture(260L)
+                scheduleCapture(450L)
             }
         }
     }
@@ -116,8 +141,8 @@ class ClipAccessibilityService : AccessibilityService() {
 
         cancelPending()
         val task = Runnable {
-            // Re-check right before creating the overlay in case the keyboard opened in the meantime.
-            if (isInputMethodVisible()) {
+            // Re-check right before creating the overlay in case an input box or IME became active.
+            if (isInputMethodOrInputBusy()) {
                 pendingReadAfterImeClose = true
                 return@Runnable
             }
@@ -135,12 +160,44 @@ class ClipAccessibilityService : AccessibilityService() {
         handler.postDelayed(task, delayMs)
     }
 
+    private fun isInputMethodOrInputBusy(): Boolean {
+        val now = System.currentTimeMillis()
+        if (isInputMethodVisible()) {
+            lastImeSeenAtMs = now
+            return true
+        }
+        if (now - lastInputInteractionAtMs < 1_800L) return true
+        if (now - lastImeSeenAtMs < 600L) return true
+        return false
+    }
+
     private fun isInputMethodVisible(): Boolean {
         return try {
             windows?.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } == true
         } catch (_: Throwable) {
             false
         }
+    }
+
+    private fun isEditableClass(event: AccessibilityEvent): Boolean {
+        val cls = event.className?.toString()?.lowercase().orEmpty()
+        if (cls.isEmpty()) return false
+        return cls.contains("edittext") ||
+            cls.contains("autocompletetextview") ||
+            cls.contains("searchview") ||
+            cls.contains("textinput") ||
+            cls.contains("richeditor") ||
+            cls.contains("inputview")
+    }
+
+    private fun isTransientSystemPackage(pkg: String): Boolean {
+        return pkg == "com.android.systemui" ||
+            pkg == "com.miui.home" ||
+            pkg == "com.android.launcher" ||
+            pkg == "com.android.launcher3" ||
+            pkg == "com.google.android.apps.nexuslauncher" ||
+            pkg == "com.miui.securitycenter" ||
+            pkg.contains("screenshot")
     }
 
     private fun cancelPending() {
