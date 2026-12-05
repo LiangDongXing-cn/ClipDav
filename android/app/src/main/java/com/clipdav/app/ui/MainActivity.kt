@@ -211,7 +211,7 @@ class MainActivity : AppCompatActivity() {
             if (running) R.string.btn_stop_service else R.string.btn_start_service
         )
         binding.tvServiceStatus.text = if (running) {
-            ClipSyncForegroundService.latestSnapshot.summary
+            getString(R.string.service_status_running, ClipSyncForegroundService.latestSnapshot.summary)
         } else {
             getString(R.string.service_status_stopped)
         }

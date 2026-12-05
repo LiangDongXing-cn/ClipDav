@@ -52,7 +52,7 @@ class ClipSyncForegroundService : Service() {
             }
         )
 
-        val initial = buildNotification(SyncStatusSnapshot(running = true, summary = "Starting..."))
+        val initial = buildNotification(SyncStatusSnapshot(running = true, summary = "启动中"))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -112,7 +112,7 @@ class ClipSyncForegroundService : Service() {
         unregisterNetworkCallback()
         engine.stop()
         serviceScope.cancel()
-        latestSnapshot = SyncStatusSnapshot(running = false, summary = "Stopped")
+        latestSnapshot = SyncStatusSnapshot(running = false, summary = "已停止")
         super.onDestroy()
     }
 
@@ -233,12 +233,13 @@ class ClipSyncForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val modeTag = if (snapshot.accessibilityAutoActive) "无障碍自动" else "手动模式"
-        val title = "ClipDav · $modeTag · ${snapshot.summary}"
+        val title = "ClipDav · ${snapshot.summary}"
         val content = if (snapshot.preview.isNotEmpty()) {
             snapshot.preview
+        } else if (snapshot.accessibilityAutoActive) {
+            "自动同步"
         } else {
-            getString(R.string.notification_default_text)
+            "手动同步"
         }
 
         val pauseLabel = if (snapshot.paused) {

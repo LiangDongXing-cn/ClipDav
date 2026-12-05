@@ -1,5 +1,5 @@
 ﻿#ifndef AppVersion
-  #define AppVersion "1.0.4"
+  #define AppVersion "1.0.5"
 #endif
 
 [Setup]
@@ -35,7 +35,7 @@ ButtonYes=是(&Y)
 ButtonNo=否(&N)
 ButtonOK=确定
 WelcomeLabel1=欢迎使用 [name] 安装向导
-WelcomeLabel2=即将在您的电脑上安装 [name/ver]（极简多端剪贴板同步）。%n%n安装完成后可自动注册后台托盘同步服务，左键点击托盘图标即可打开中文设置窗口。
+WelcomeLabel2=即将在您的电脑上安装 [name/ver]。
 SelectDirLabel3=安装程序将把 [name] 安装到以下文件夹。
 SelectDirBrowseLabel=若要继续，请点击“下一步”。如需更改目录，请点击“浏览”。
 ButtonBrowse=浏览(&R)...
@@ -49,8 +49,8 @@ FinishedLabel=安装程序已成功将 [name] 安装到您的电脑中。点击�
 ConfirmUninstall=确定要彻底卸载 %1 及其开机启动项吗？
 
 [Tasks]
-Name: "autostart"; Description: "开机自动启动 ClipDav 后台同步服务"; GroupDescription: "附加任务："
-Name: "desktopicon"; Description: "创建桌面快捷方式（点击打开设置窗口）"; GroupDescription: "附加任务："
+Name: "autostart"; Description: "开机自启"; GroupDescription: "附加任务："
+Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："
 
 [Files]
 Source: "..\dist\clipdav-windows-amd64.exe"; DestDir: "{app}"; DestName: "clipdav.exe"; Flags: ignoreversion
@@ -63,7 +63,7 @@ Name: "{autodesktop}\ClipDav"; Filename: "{app}\clipdav.exe"; Tasks: desktopicon
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "ClipDav"; ValueData: """{app}\clipdav.exe"""; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
-Filename: "{app}\clipdav.exe"; Description: "立即启动 ClipDav 后台托盘服务并打开设置"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\clipdav.exe"; Description: "立即启动 ClipDav"; Flags: nowait postinstall skipifsilent
 
 [Code]
 procedure CloseRunningClipDav();

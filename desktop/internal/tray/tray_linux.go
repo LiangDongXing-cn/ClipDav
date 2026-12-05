@@ -69,7 +69,7 @@ func New(cb Callbacks) Tray {
 	return &linuxTray{
 		cb:         cb,
 		state:      syncer.StateConnected,
-		statusLine: "启动中...",
+		statusLine: "启动中",
 		revision:   1,
 	}
 }
@@ -233,7 +233,7 @@ func (m *dbusMenuHandler) buildItems() []menuLayoutItem {
 		{
 			ID: 1,
 			Props: map[string]dbus.Variant{
-				"label":   dbus.MakeVariant("状态: " + statusLine),
+				"label":   dbus.MakeVariant("状态：" + statusLine),
 				"enabled": dbus.MakeVariant(false),
 			},
 		},
@@ -274,7 +274,7 @@ func (m *dbusMenuHandler) buildItems() []menuLayoutItem {
 		{
 			ID: 7,
 			Props: map[string]dbus.Variant{
-				"label": dbus.MakeVariant("打开配置文件"),
+				"label": dbus.MakeVariant("打开配置"),
 			},
 		},
 		{
@@ -292,7 +292,7 @@ func (m *dbusMenuHandler) buildItems() []menuLayoutItem {
 		{
 			ID: 10,
 			Props: map[string]dbus.Variant{
-				"label": dbus.MakeVariant("退出后台服务"),
+				"label": dbus.MakeVariant("退出"),
 			},
 		},
 	}

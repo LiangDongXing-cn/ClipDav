@@ -24,7 +24,7 @@ data class SyncStatusSnapshot(
     val running: Boolean = false,
     val paused: Boolean = false,
     val accessibilityAutoActive: Boolean = false,
-    val summary: String = "Idle",
+    val summary: String = "未启动",
     val preview: String = ""
 )
 
@@ -69,7 +69,7 @@ class AndroidSyncEngine(
     private var lastPreview: String = ""
 
     @Volatile
-    private var lastSummary: String = "Ready"
+    private var lastSummary: String = "运行中"
 
     private var scopeJob: Job? = null
 
@@ -115,7 +115,7 @@ class AndroidSyncEngine(
         lastETag = null
         backoffSec = 0
         nextAllowedMs = 0
-        lastSummary = if (client == null) "Not configured" else if (paused) "Paused" else "Ready"
+        lastSummary = if (client == null) "未配置" else if (paused) "已暂停" else "运行中"
         emitStatus(running = scopeJob?.isActive == true)
     }
 
@@ -125,7 +125,7 @@ class AndroidSyncEngine(
 
     fun setPaused(pause: Boolean) {
         paused = pause
-        lastSummary = if (paused) "Paused" else "Ready"
+        lastSummary = if (paused) "已暂停" else "运行中"
         emitStatus(running = scopeJob?.isActive == true)
     }
 
@@ -141,8 +141,8 @@ class AndroidSyncEngine(
                     is PullResult.NotModified, is PullResult.NotFound -> {
                         backoffSec = 0
                         nextAllowedMs = 0
-                        if (lastSummary.startsWith("Error")) {
-                            lastSummary = "Ready"
+                        if (lastSummary == "同步失败") {
+                            lastSummary = "运行中"
                             emitStatus(running = scopeJob?.isActive == true)
                         }
                     }
@@ -170,7 +170,7 @@ class AndroidSyncEngine(
                         lastLocalHash = p.hash
                         systemClipboard.writeText(decoded.text)
                         lastPreview = makePreview(decoded.text)
-                        lastSummary = "Synced (received)"
+                        lastSummary = "已同步"
                         emitStatus(running = scopeJob?.isActive == true)
                     }
                 }
@@ -215,7 +215,7 @@ class AndroidSyncEngine(
                 backoffSec = 0
                 nextAllowedMs = 0
                 lastPreview = makePreview(text)
-                lastSummary = "Synced (uploaded)"
+                lastSummary = "已上传"
                 emitStatus(running = scopeJob?.isActive == true)
                 true
             } catch (e: Exception) {
@@ -234,7 +234,7 @@ class AndroidSyncEngine(
             next
         }
         nextAllowedMs = System.currentTimeMillis() + waitSec * 1000L
-        lastSummary = "Error: ${e.message ?: "sync failed"}"
+        lastSummary = "同步失败"
         emitStatus(running = scopeJob?.isActive == true)
     }
 

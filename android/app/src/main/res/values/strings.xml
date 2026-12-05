@@ -2,42 +2,43 @@
 <resources>
     <string name="app_name">ClipDav</string>
     <string name="tile_send_clipboard">发送剪贴板</string>
-    <string name="notification_channel_name">剪贴板同步服务</string>
-    <string name="notification_channel_desc">保持状态栏常驻并同步最新剪贴板</string>
-    <string name="notification_default_text">状态栏常驻运行中，等待剪贴板变更</string>
+    <string name="notification_channel_name">剪贴板同步</string>
+    <string name="notification_channel_desc">后台剪贴板同步</string>
+    <string name="notification_default_text">运行中</string>
 
-    <string name="action_send_clip">发送剪贴板</string>
-    <string name="action_pull_now">立即拉取</string>
+    <string name="action_send_clip">发送</string>
+    <string name="action_pull_now">拉取</string>
     <string name="action_pause">暂停</string>
     <string name="action_resume">恢复</string>
 
-    <string name="hint_webdav_url">WebDAV 地址（如 https://dav.jianguoyun.com/dav/ClipDav/）</string>
+    <string name="hint_webdav_url">WebDAV 地址</string>
     <string name="hint_username">用户名</string>
-    <string name="hint_password">密码 / 应用密码</string>
-    <string name="hint_secret_key">端到端加密口令（可留空，建议与 PC 端一致）</string>
-    <string name="hint_poll_interval">轮询间隔（秒，坚果云建议 >= 5）</string>
-    <string name="label_boot_autostart">开机自动启动同步服务</string>
-    <string name="label_device_id_value">设备标识：%1$s</string>
+    <string name="hint_password">密码</string>
+    <string name="hint_secret_key">加密口令</string>
+    <string name="hint_poll_interval">同步间隔 / 秒</string>
+    <string name="label_boot_autostart">开机自启</string>
+    <string name="label_device_id_value">设备 ID：%1$s</string>
 
-    <string name="btn_save">保存配置</string>
+    <string name="btn_save">保存</string>
     <string name="btn_test_connection">测试连接</string>
-    <string name="btn_grant_overlay">开启悬浮窗权限</string>
-    <string name="btn_open_accessibility">开启无障碍服务</string>
-    <string name="btn_start_service">启动状态栏常驻同步</string>
-    <string name="btn_stop_service">停止同步服务</string>
+    <string name="btn_grant_overlay">悬浮窗权限</string>
+    <string name="btn_open_accessibility">无障碍服务</string>
+    <string name="btn_start_service">启动同步</string>
+    <string name="btn_stop_service">停止同步</string>
 
-    <string name="accessibility_service_label">ClipDav 自动剪贴板同步</string>
-    <string name="accessibility_service_desc">监听复制事件与切换应用，在输入法未显示时通过透明悬浮窗在后台自动同步剪贴板。</string>
-    <string name="auto_mode_ready">后台全自动同步（无障碍 + 悬浮窗）：已就绪</string>
-    <string name="auto_mode_need_overlay">后台全自动同步：已开无障碍，还需开启「悬浮窗权限」</string>
-    <string name="auto_mode_need_access">后台全自动同步：已开悬浮窗，还需开启「无障碍服务」</string>
-    <string name="auto_mode_off">后台全自动同步（无障碍 + 悬浮窗）：未开启（不开也可使用通知栏按钮手动上传）</string>
+    <string name="accessibility_service_label">ClipDav</string>
+    <string name="accessibility_service_desc">自动同步剪贴板</string>
+    <string name="auto_mode_ready">自动同步：已开启</string>
+    <string name="auto_mode_need_overlay">自动同步：缺少悬浮窗权限</string>
+    <string name="auto_mode_need_access">自动同步：缺少无障碍服务</string>
+    <string name="auto_mode_off">自动同步：未开启</string>
 
     <string name="service_status_stopped">服务状态：未启动</string>
+    <string name="service_status_running">服务状态：%1$s</string>
 
-    <string name="toast_saved">配置已保存</string>
-    <string name="toast_invalid_url">请填写有效的 http/https WebDAV 地址</string>
-    <string name="toast_connection_ok">WebDAV 连接成功</string>
-    <string name="toast_clip_sent">已上传当前剪贴板</string>
-    <string name="toast_clip_empty">剪贴板为空或无文本</string>
+    <string name="toast_saved">已保存</string>
+    <string name="toast_invalid_url">WebDAV 地址无效</string>
+    <string name="toast_connection_ok">连接成功</string>
+    <string name="toast_clip_sent">已发送</string>
+    <string name="toast_clip_empty">剪贴板为空</string>
 </resources>

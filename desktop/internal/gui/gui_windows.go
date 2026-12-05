@@ -279,7 +279,7 @@ func RunSettings(cfgPath string) error {
 	}
 
 	className, _ := syscall.UTF16PtrFromString(settingsClassName)
-	titlePtr, _ := syscall.UTF16PtrFromString("ClipDav 设置")
+	titlePtr, _ := syscall.UTF16PtrFromString("ClipDav")
 
 	wndProc := syscall.NewCallback(func(hwnd uintptr, uMsg uint32, wParam, lParam uintptr) uintptr {
 		switch uMsg {
@@ -326,7 +326,7 @@ func RunSettings(cfgPath string) error {
 	procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc)))
 
 	winW := scale(500)
-	winH := scale(510)
+	winH := scale(468)
 	scrW, _, _ := procGetSystemMetrics.Call(smCxScreen)
 	scrH, _, _ := procGetSystemMetrics.Call(smCyScreen)
 	posX := (int(scrW) - winW) / 2
@@ -405,10 +405,10 @@ func (st *settingsState) buildControls(hInst uintptr, scale func(int) int) {
 		return ctl
 	}
 
-	createCtrl(0, "STATIC", "设备标识: "+st.baseCfg.DeviceID+"    （只同步最新一条纯文本）", ssLeft, 0, pad, y, fullW, labelH)
+	createCtrl(0, "STATIC", "设备 ID："+st.baseCfg.DeviceID, ssLeft, 0, pad, y, fullW, labelH)
 	y += labelH + gapField
 
-	createCtrl(0, "STATIC", "WebDAV 地址（如 https://dav.jianguoyun.com/dav/ClipDav/）", ssLeft, 0, pad, y, fullW, labelH)
+	createCtrl(0, "STATIC", "WebDAV 地址", ssLeft, 0, pad, y, fullW, labelH)
 	y += labelH + gapSmall
 	st.edURL = createCtrl(wsExClientEdge, "EDIT", st.baseCfg.WebDAVURL, wsBorder|wsTabStop|esAutoHScroll, idEdURL, pad, y, fullW, editH)
 	y += editH + gapField
@@ -421,22 +421,22 @@ func (st *settingsState) buildControls(hInst uintptr, scale func(int) int) {
 	showW := scale(64)
 	passW := fullW - showW - scale(8)
 
-	createCtrl(0, "STATIC", "密码 / 应用密码", ssLeft, 0, pad, y, fullW, labelH)
+	createCtrl(0, "STATIC", "密码", ssLeft, 0, pad, y, fullW, labelH)
 	y += labelH + gapSmall
 	st.edPass = createCtrl(wsExClientEdge, "EDIT", st.baseCfg.Password, wsBorder|wsTabStop|esAutoHScroll|esPassword, idEdPass, pad, y, passW, editH)
 	st.chkPass = createCtrl(0, "BUTTON", "显示", wsTabStop|bsAutoCheckBox, idChkShowPass, pad+passW+scale(8), y+scale(3), showW, scale(22))
 	y += editH + gapField
 
-	createCtrl(0, "STATIC", "端到端加密口令（可留空，建议与安卓/Linux 端一致）", ssLeft, 0, pad, y, fullW, labelH)
+	createCtrl(0, "STATIC", "加密口令", ssLeft, 0, pad, y, fullW, labelH)
 	y += labelH + gapSmall
 	st.edSecret = createCtrl(wsExClientEdge, "EDIT", st.baseCfg.SecretKey, wsBorder|wsTabStop|esAutoHScroll|esPassword, idEdSecret, pad, y, passW, editH)
 	st.chkSecret = createCtrl(0, "BUTTON", "显示", wsTabStop|bsAutoCheckBox, idChkShowSec, pad+passW+scale(8), y+scale(3), showW, scale(22))
 	y += editH + gapField
 
-	createCtrl(0, "STATIC", "轮询间隔（秒，坚果云免费版建议 >= 5）", ssLeft, 0, pad, y, fullW, labelH)
+	createCtrl(0, "STATIC", "同步间隔 / 秒", ssLeft, 0, pad, y, fullW, labelH)
 	y += labelH + gapSmall
 	st.edPoll = createCtrl(wsExClientEdge, "EDIT", strconv.Itoa(st.baseCfg.PollIntervalSec), wsBorder|wsTabStop|esNumber, idEdInterval, pad, y, scale(120), editH)
-	st.chkAuto = createCtrl(0, "BUTTON", "开机自动启动后台同步服务", wsTabStop|bsAutoCheckBox, idChkAuto, pad+scale(140), y+scale(3), fullW-scale(140), scale(22))
+	st.chkAuto = createCtrl(0, "BUTTON", "开机自启", wsTabStop|bsAutoCheckBox, idChkAuto, pad+scale(140), y+scale(3), fullW-scale(140), scale(22))
 	if on, err := st.autoMgr.IsEnabled(); err == nil && on {
 		procSendMessageW.Call(st.chkAuto, bmSetCheck, bstChecked, 0)
 	}
@@ -446,29 +446,26 @@ func (st *settingsState) buildControls(hInst uintptr, scale func(int) int) {
 	btnGap := scale(15)
 	btnH := scale(34)
 	st.btnTest = createCtrl(0, "BUTTON", "测试连接", wsTabStop|bsPushButton, idBtnTest, pad, y, btnW, btnH)
-	st.btnSave = createCtrl(0, "BUTTON", "保存并应用", wsTabStop|bsDefPushButton, idBtnSave, pad+btnW+btnGap, y, btnW, btnH)
-	createCtrl(0, "BUTTON", "关闭窗口", wsTabStop|bsPushButton, idBtnClose, pad+2*(btnW+btnGap), y, btnW, btnH)
+	st.btnSave = createCtrl(0, "BUTTON", "保存", wsTabStop|bsDefPushButton, idBtnSave, pad+btnW+btnGap, y, btnW, btnH)
+	createCtrl(0, "BUTTON", "关闭", wsTabStop|bsPushButton, idBtnClose, pad+2*(btnW+btnGap), y, btnW, btnH)
 	y += btnH + scale(12)
 
-	serviceState := "后台托盘服务: 未启动（点击「保存并应用」将自动启动）"
+	serviceState := "状态：未启动"
 	if findTrayWindow() != 0 {
-		serviceState = "后台托盘服务: 正在低内存运行"
+		serviceState = "状态：运行中"
 	}
 	st.lblStatus = createCtrl(0, "STATIC", serviceState, ssLeft, idLblStatus, pad, y, fullW, scale(22))
-	y += scale(24)
-
-	createCtrl(0, "STATIC", "提示：关闭本窗口会完全释放界面内存，后台同步服务仍在系统托盘运行。", ssLeft, 0, pad, y, fullW, scale(20))
 }
 
 func (st *settingsState) collectConfig() (config.Config, error) {
 	rawURL := strings.TrimSpace(getWindowText(st.edURL))
 	if rawURL == "" {
-		return config.Config{}, fmt.Errorf("请先填写 WebDAV 地址")
+		return config.Config{}, fmt.Errorf("请填写 WebDAV 地址")
 	}
 	pollStr := strings.TrimSpace(getWindowText(st.edPoll))
 	pollSec, err := strconv.Atoi(pollStr)
 	if err != nil || pollSec < 1 {
-		return config.Config{}, fmt.Errorf("轮询间隔必须是 >= 1 的整数")
+		return config.Config{}, fmt.Errorf("同步间隔需大于 0")
 	}
 	cfg := st.baseCfg
 	cfg.WebDAVURL = rawURL
@@ -478,7 +475,7 @@ func (st *settingsState) collectConfig() (config.Config, error) {
 	cfg.PollIntervalSec = pollSec
 	cfg.Normalize()
 	if _, err := cfg.ResolveEndpointURL(); err != nil {
-		return config.Config{}, fmt.Errorf("WebDAV 地址格式无效（需以 http:// 或 https:// 开头）")
+		return config.Config{}, fmt.Errorf("WebDAV 地址无效")
 	}
 	return cfg, nil
 }
@@ -492,16 +489,16 @@ func (st *settingsState) handleClick(id int) {
 	case idBtnTest:
 		cfg, err := st.collectConfig()
 		if err != nil {
-			setWindowText(st.lblStatus, "校验失败: "+err.Error())
+			setWindowText(st.lblStatus, err.Error())
 			return
 		}
 		endpoint, err := cfg.ResolveEndpointURL()
 		if err != nil {
-			setWindowText(st.lblStatus, "地址错误: "+err.Error())
+			setWindowText(st.lblStatus, err.Error())
 			return
 		}
 		procEnableWindow.Call(st.btnTest, 0)
-		setWindowText(st.lblStatus, "正在测试 WebDAV 连接...")
+		setWindowText(st.lblStatus, "测试中...")
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cfg.TimeoutSec)*time.Second)
 			defer cancel()
@@ -509,9 +506,9 @@ func (st *settingsState) handleClick(id int) {
 			err := client.TestConnection(ctx)
 			st.mu.Lock()
 			if err != nil {
-				st.testStatus = "连接失败: " + err.Error()
+				st.testStatus = "连接失败：" + err.Error()
 			} else {
-				st.testStatus = "连接成功！WebDAV 配置可用"
+				st.testStatus = "连接成功"
 			}
 			st.mu.Unlock()
 			procPostMessageW.Call(st.hwnd, wmAsyncTestDone, 0, 0)
@@ -519,11 +516,11 @@ func (st *settingsState) handleClick(id int) {
 	case idBtnSave:
 		cfg, err := st.collectConfig()
 		if err != nil {
-			setWindowText(st.lblStatus, "保存失败: "+err.Error())
+			setWindowText(st.lblStatus, err.Error())
 			return
 		}
 		if err := config.Save(st.cfgPath, cfg); err != nil {
-			setWindowText(st.lblStatus, "写入配置失败: "+err.Error())
+			setWindowText(st.lblStatus, "保存失败："+err.Error())
 			return
 		}
 		st.baseCfg = cfg
@@ -537,11 +534,11 @@ func (st *settingsState) handleClick(id int) {
 
 		if trayHwnd := findTrayWindow(); trayHwnd != 0 {
 			procPostMessageW.Call(trayHwnd, tray.WMReloadConfig, 0, 0)
-			setWindowText(st.lblStatus, "已保存配置，后台服务已热重载！")
+			setWindowText(st.lblStatus, "已保存")
 		} else if err := LaunchServiceProcess(st.cfgPath); err != nil {
-			setWindowText(st.lblStatus, "已保存配置，但启动后台服务失败: "+err.Error())
+			setWindowText(st.lblStatus, "已保存，启动失败："+err.Error())
 		} else {
-			setWindowText(st.lblStatus, "已保存配置，并已启动后台托盘服务！")
+			setWindowText(st.lblStatus, "已保存，服务已启动")
 		}
 	case idBtnClose, idCancel:
 		procPostMessageW.Call(st.hwnd, wmClose, 0, 0)

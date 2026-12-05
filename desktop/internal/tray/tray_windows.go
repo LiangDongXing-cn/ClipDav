@@ -140,7 +140,7 @@ func New(cb Callbacks) Tray {
 	return &winTray{
 		cb:         cb,
 		state:      syncer.StateConnected,
-		statusLine: "启动中...",
+		statusLine: "启动中",
 		icons:      make(map[syncer.State]uintptr),
 	}
 }
@@ -188,7 +188,7 @@ func (t *winTray) Run(ctx context.Context) error {
 				UCallbackMessage: wmTrayIcon,
 				HIcon:            t.icons[st],
 			}
-			copyUTF16(nid.SzTip[:], fmt.Sprintf("ClipDav - %s（左键点击打开设置）", line))
+			copyUTF16(nid.SzTip[:], fmt.Sprintf("ClipDav - %s", line))
 			procShellNotifyIconW.Call(nimAdd, uintptr(unsafe.Pointer(&nid)))
 			nid.UVersionOrTimeout = 4
 			procShellNotifyIconW.Call(nimSetVersion, uintptr(unsafe.Pointer(&nid)))
@@ -205,7 +205,7 @@ func (t *winTray) Run(ctx context.Context) error {
 			nid.UID = 1
 			nid.UFlags = nifIcon | nifTip
 			nid.HIcon = t.icons[st]
-			copyUTF16(nid.SzTip[:], fmt.Sprintf("ClipDav - %s（左键点击打开设置）", line))
+			copyUTF16(nid.SzTip[:], fmt.Sprintf("ClipDav - %s", line))
 			procShellNotifyIconW.Call(nimModify, uintptr(unsafe.Pointer(&nid)))
 		}
 
@@ -342,7 +342,7 @@ func (t *winTray) showContextMenu(hwnd uintptr) {
 	if autostartOn {
 		autoFlags |= mfChecked
 	}
-	appendItem(autoFlags, idAutostart, "开机启动")
+	appendItem(autoFlags, idAutostart, "开机自启")
 
 	appendItem(mfSeparator, 0, "")
 	appendItem(mfString, idQuit, "退出")
