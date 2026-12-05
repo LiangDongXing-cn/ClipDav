@@ -78,16 +78,19 @@ object OverlayClipboardReader {
                 } catch (_: Throwable) {
                 }
                 try {
-                    wm.removeViewImmediate(view)
+                    wm.removeView(view)
                 } catch (_: Throwable) {
                 }
                 inFlight.set(false)
-                onResult(text)
+                try {
+                    onResult(text)
+                } catch (_: Throwable) {
+                }
             }
 
             focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
                 if (hasFocus) {
-                    finishCapture()
+                    mainHandler.post { finishCapture() }
                 }
             }
             fallbackRunnable = Runnable { finishCapture() }
@@ -105,7 +108,7 @@ object OverlayClipboardReader {
                 mainHandler.removeCallbacks(fallbackRunnable)
                 mainHandler.removeCallbacks(safetyRunnable)
                 try {
-                    wm.removeViewImmediate(view)
+                    wm.removeView(view)
                 } catch (_: Throwable) {
                 }
                 inFlight.set(false)

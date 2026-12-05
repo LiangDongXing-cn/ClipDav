@@ -7,7 +7,6 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
-import androidx.core.content.ContextCompat
 import com.clipdav.app.clipboard.OverlayClipboardReader
 import com.clipdav.app.config.AppConfig
 
@@ -50,6 +49,13 @@ class ClipAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        try {
+            handleAccessibilityEvent(event)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun handleAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         ensureSyncServiceRunning()
         val snapshot = ClipSyncForegroundService.latestSnapshot
@@ -149,10 +155,7 @@ class ClipAccessibilityService : AccessibilityService() {
             lastTriggerAtMs = System.currentTimeMillis()
             OverlayClipboardReader.readOnce(this) { text ->
                 if (!text.isNullOrEmpty()) {
-                    val intent = Intent(this, ClipSyncForegroundService::class.java)
-                        .setAction(ClipSyncForegroundService.ACTION_AUTO_CLIP_TEXT)
-                        .putExtra(ClipSyncForegroundService.EXTRA_TEXT, text)
-                    ContextCompat.startForegroundService(this, intent)
+                    ClipSyncForegroundService.submitAutoCapturedText(this, text)
                 }
             }
         }

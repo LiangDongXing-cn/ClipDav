@@ -71,6 +71,7 @@ class ClipSyncForegroundService : Service() {
         registerScreenReceiver()
         registerNetworkCallback()
         engine.start(serviceScope)
+        activeInstance = this
         AppConfig.setServiceEnabled(this, true)
     }
 
@@ -130,7 +131,21 @@ class ClipSyncForegroundService : Service() {
         super.onTaskRemoved(rootIntent)
     }
 
+    fun submitAutoCapturedText(text: String) {
+        if (text.isEmpty()) return
+        serviceScope.launch(Dispatchers.IO) {
+            engine.onAutoCapturedText(text)
+        }
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf(startId)
+    }
+
     override fun onDestroy() {
+        if (activeInstance === this) {
+            activeInstance = null
+        }
         unregisterScreenReceiver()
         unregisterNetworkCallback()
         engine.stop()
@@ -302,6 +317,31 @@ class ClipSyncForegroundService : Service() {
         val statusFlow: StateFlow<SyncStatusSnapshot> = _statusFlow.asStateFlow()
         val latestSnapshot: SyncStatusSnapshot
             get() = _statusFlow.value
+
+        @Volatile
+        private var activeInstance: ClipSyncForegroundService? = null
+
+        fun submitAutoCapturedText(context: Context, text: String): Boolean {
+            if (text.isEmpty()) return false
+            val svc = activeInstance
+            if (svc != null) {
+                svc.submitAutoCapturedText(text)
+                return true
+            }
+            return try {
+                val intent = Intent(context, ClipSyncForegroundService::class.java)
+                    .setAction(ACTION_AUTO_CLIP_TEXT)
+                    .putExtra(EXTRA_TEXT, text)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+                true
+            } catch (_: Throwable) {
+                false
+            }
+        }
 
         fun start(context: Context) {
             val intent = Intent(context, ClipSyncForegroundService::class.java).setAction(ACTION_START)
