@@ -32,11 +32,12 @@ const (
 	// TrayWindowClassName is the Win32 window class name used for IPC lookup.
 	TrayWindowClassName = "ClipDavTrayWindow"
 	wmNull              = 0x0000
-	wmClose      = 0x0010
-	wmDestroy    = 0x0002
-	wmCommand    = 0x0111
-	wmRButtonUp  = 0x0205
-	wmLButtonUp  = 0x0202
+	wmClose         = 0x0010
+	wmDestroy       = 0x0002
+	wmCommand       = 0x0111
+	wmRButtonUp     = 0x0205
+	wmLButtonUp     = 0x0202
+	wmLButtonDblClk = 0x0203
 
 	mfString    = 0x00000000
 	mfSeparator = 0x00000800
@@ -47,14 +48,9 @@ const (
 	tpmBottomAlign = 0x0020
 	tpmRightButton = 0x0002
 
-	idStatusText   = 1000
-	idOpenSettings = 1007
-	idSyncNow      = 1001
-	idPause        = 1002
-	idAutostart    = 1003
-	idOpenConfig   = 1004
-	idReload       = 1005
-	idQuit         = 1006
+	idSyncToggle = 1002
+	idAutostart  = 1003
+	idQuit       = 1006
 )
 
 var (
@@ -192,7 +188,7 @@ func (t *winTray) Run(ctx context.Context) error {
 				UCallbackMessage: wmTrayIcon,
 				HIcon:            t.icons[st],
 			}
-			copyUTF16(nid.SzTip[:], fmt.Sprintf("ClipDav - %s", line))
+			copyUTF16(nid.SzTip[:], fmt.Sprintf("ClipDav - %s（左键点击打开设置）", line))
 			procShellNotifyIconW.Call(nimAdd, uintptr(unsafe.Pointer(&nid)))
 			nid.UVersionOrTimeout = 4
 			procShellNotifyIconW.Call(nimSetVersion, uintptr(unsafe.Pointer(&nid)))
@@ -209,7 +205,7 @@ func (t *winTray) Run(ctx context.Context) error {
 			nid.UID = 1
 			nid.UFlags = nifIcon | nifTip
 			nid.HIcon = t.icons[st]
-			copyUTF16(nid.SzTip[:], fmt.Sprintf("ClipDav - %s", line))
+			copyUTF16(nid.SzTip[:], fmt.Sprintf("ClipDav - %s（左键点击打开设置）", line))
 			procShellNotifyIconW.Call(nimModify, uintptr(unsafe.Pointer(&nid)))
 		}
 
@@ -232,11 +228,9 @@ func (t *winTray) Run(ctx context.Context) error {
 				switch event {
 				case wmRButtonUp:
 					t.showContextMenu(hwnd)
-				case wmLButtonUp:
+				case wmLButtonUp, wmLButtonDblClk:
 					if t.cb.OnOpenSettings != nil {
 						go t.cb.OnOpenSettings()
-					} else if t.cb.OnSyncNow != nil {
-						go t.cb.OnSyncNow()
 					}
 				}
 				return 0
@@ -326,10 +320,6 @@ func (t *winTray) showContextMenu(hwnd uintptr) {
 	}
 	defer procDestroyMenu.Call(menu)
 
-	t.mu.Lock()
-	statusLine := t.statusLine
-	t.mu.Unlock()
-
 	paused := t.cb.IsPaused != nil && t.cb.IsPaused()
 	autostartOn := t.cb.IsAutostart != nil && t.cb.IsAutostart()
 
@@ -342,28 +332,20 @@ func (t *winTray) showContextMenu(hwnd uintptr) {
 		procAppendMenuW.Call(menu, flags, id, ptr)
 	}
 
-	appendItem(mfString|mfGrayed, idStatusText, "状态: "+statusLine)
-	appendItem(mfSeparator, 0, "")
-	appendItem(mfString, idOpenSettings, "打开设置界面")
-	appendItem(mfString, idSyncNow, "立即同步")
-
-	pauseFlags := uintptr(mfString)
-	if paused {
-		pauseFlags |= mfChecked
+	syncFlags := uintptr(mfString)
+	if !paused {
+		syncFlags |= mfChecked
 	}
-	appendItem(pauseFlags, idPause, "暂停同步")
+	appendItem(syncFlags, idSyncToggle, "开启同步")
 
 	autoFlags := uintptr(mfString)
 	if autostartOn {
 		autoFlags |= mfChecked
 	}
-	appendItem(autoFlags, idAutostart, "开机自启")
+	appendItem(autoFlags, idAutostart, "开机启动")
 
 	appendItem(mfSeparator, 0, "")
-	appendItem(mfString, idOpenConfig, "打开配置文件")
-	appendItem(mfString, idReload, "重载配置")
-	appendItem(mfSeparator, 0, "")
-	appendItem(mfString, idQuit, "退出后台服务")
+	appendItem(mfString, idQuit, "退出")
 
 	var pt point
 	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
@@ -374,29 +356,13 @@ func (t *winTray) showContextMenu(hwnd uintptr) {
 
 func (t *winTray) handleCommand(id int) {
 	switch id {
-	case idOpenSettings:
-		if t.cb.OnOpenSettings != nil {
-			go t.cb.OnOpenSettings()
-		}
-	case idSyncNow:
-		if t.cb.OnSyncNow != nil {
-			go t.cb.OnSyncNow()
-		}
-	case idPause:
+	case idSyncToggle:
 		if t.cb.OnTogglePause != nil {
 			go func() { _ = t.cb.OnTogglePause() }()
 		}
 	case idAutostart:
 		if t.cb.OnToggleAutostart != nil {
 			go func() { _, _ = t.cb.OnToggleAutostart() }()
-		}
-	case idOpenConfig:
-		if t.cb.OnOpenConfig != nil {
-			go t.cb.OnOpenConfig()
-		}
-	case idReload:
-		if t.cb.OnReloadConfig != nil {
-			go t.cb.OnReloadConfig()
 		}
 	case idQuit:
 		if t.cb.OnQuit != nil {

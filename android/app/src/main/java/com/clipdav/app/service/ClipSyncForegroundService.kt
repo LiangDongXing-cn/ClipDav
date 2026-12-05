@@ -91,6 +91,14 @@ class ClipSyncForegroundService : Service() {
                     }
                 }
             }
+            ACTION_AUTO_CLIP_TEXT -> {
+                val text = intent.getStringExtra(EXTRA_TEXT).orEmpty()
+                if (text.isNotEmpty()) {
+                    serviceScope.launch(Dispatchers.IO) {
+                        engine.onAutoCapturedText(text)
+                    }
+                }
+            }
             ACTION_RELOAD_CONFIG -> {
                 engine.reloadConfig()
                 shizuku.ensureBound()
@@ -232,7 +240,11 @@ class ClipSyncForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val modeTag = if (snapshot.shizukuActive) "Shizuku 自动" else "手动模式"
+        val modeTag = when {
+            snapshot.shizukuActive -> "Shizuku 自动"
+            snapshot.accessibilityAutoActive -> "无障碍自动"
+            else -> "手动模式"
+        }
         val title = "ClipDav · $modeTag · ${snapshot.summary}"
         val content = if (snapshot.preview.isNotEmpty()) {
             snapshot.preview
@@ -269,6 +281,7 @@ class ClipSyncForegroundService : Service() {
         const val ACTION_PULL_NOW = "com.clipdav.app.action.PULL_NOW"
         const val ACTION_TOGGLE_PAUSE = "com.clipdav.app.action.TOGGLE_PAUSE"
         const val ACTION_UPLOAD_TEXT = "com.clipdav.app.action.UPLOAD_TEXT"
+        const val ACTION_AUTO_CLIP_TEXT = "com.clipdav.app.action.AUTO_CLIP_TEXT"
         const val ACTION_RELOAD_CONFIG = "com.clipdav.app.action.RELOAD_CONFIG"
         const val EXTRA_TEXT = "extra_text"
 

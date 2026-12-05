@@ -5,8 +5,12 @@ package autostart
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"unsafe"
+
+	"clipdav/internal/config"
 )
 
 const (
@@ -59,7 +63,10 @@ func (m *winManager) Enable() error {
 	}
 	cmd := fmt.Sprintf(`"%s"`, exe)
 	if m.configPath != "" {
-		cmd = fmt.Sprintf(`"%s" -config "%s"`, exe, m.configPath)
+		defPath, err := config.DefaultPath()
+		if err != nil || !strings.EqualFold(filepath.Clean(m.configPath), filepath.Clean(defPath)) {
+			cmd = fmt.Sprintf(`"%s" -config "%s"`, exe, m.configPath)
+		}
 	}
 
 	subKey, _ := syscall.UTF16PtrFromString(runSubKey)

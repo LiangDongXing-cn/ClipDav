@@ -1,11 +1,13 @@
 package com.clipdav.app.sync
 
 import android.content.Context
+import android.provider.Settings
 import com.clipdav.app.clipboard.ShizukuClipboardManager
 import com.clipdav.app.clipboard.SystemClipboardHelper
 import com.clipdav.app.config.AppConfig
 import com.clipdav.app.crypto.ClipCrypto
 import com.clipdav.app.protocol.ClipProtocol
+import com.clipdav.app.service.ClipAccessibilityService
 import com.clipdav.app.webdav.PullResult
 import com.clipdav.app.webdav.RateLimitException
 import com.clipdav.app.webdav.WebDavClient
@@ -23,6 +25,7 @@ data class SyncStatusSnapshot(
     val running: Boolean = false,
     val paused: Boolean = false,
     val shizukuActive: Boolean = false,
+    val accessibilityAutoActive: Boolean = false,
     val summary: String = "Idle",
     val preview: String = ""
 )
@@ -206,6 +209,11 @@ class AndroidSyncEngine(
         return pushTextIfNew(text, forceUpload = true)
     }
 
+    suspend fun onAutoCapturedText(text: String): Boolean {
+        if (text.isEmpty()) return false
+        return pushTextIfNew(text, forceUpload = false)
+    }
+
     private suspend fun pushTextIfNew(text: String, forceUpload: Boolean = false): Boolean {
         val webdav = client ?: return false
         if (paused && !forceUpload) return false
@@ -255,11 +263,13 @@ class AndroidSyncEngine(
     }
 
     private fun emitStatus(running: Boolean) {
+        val accessAuto = ClipAccessibilityService.isRunning && Settings.canDrawOverlays(context)
         onStatusChanged(
             SyncStatusSnapshot(
                 running = running,
                 paused = paused,
                 shizukuActive = shizuku.isReady(),
+                accessibilityAutoActive = accessAuto,
                 summary = lastSummary,
                 preview = lastPreview
             )

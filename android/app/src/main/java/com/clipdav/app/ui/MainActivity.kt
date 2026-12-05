@@ -3,8 +3,10 @@ package com.clipdav.app.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -17,6 +19,7 @@ import com.clipdav.app.R
 import com.clipdav.app.clipboard.ShizukuClipboardManager
 import com.clipdav.app.config.AppConfig
 import com.clipdav.app.databinding.ActivityMainBinding
+import com.clipdav.app.service.ClipAccessibilityService
 import com.clipdav.app.service.ClipSyncForegroundService
 import com.clipdav.app.webdav.WebDavClient
 import kotlinx.coroutines.CoroutineScope
@@ -75,14 +78,22 @@ class MainActivity : AppCompatActivity() {
 
         loadConfigIntoViews()
         bindListeners()
+        refreshAutoModeStatus()
         refreshShizukuStatus()
         refreshServiceButton()
     }
 
     override fun onResume() {
         super.onResume()
+        refreshAutoModeStatus()
         refreshShizukuStatus()
         refreshServiceButton()
+        if (ClipSyncForegroundService.latestSnapshot.running) {
+            startService(
+                Intent(this, ClipSyncForegroundService::class.java)
+                    .setAction(ClipSyncForegroundService.ACTION_RELOAD_CONFIG)
+            )
+        }
     }
 
     override fun onDestroy() {
@@ -163,6 +174,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        binding.btnGrantOverlay.setOnClickListener {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        }
+
+        binding.btnOpenAccessibility.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+
         binding.btnAuthorizeShizuku.setOnClickListener {
             if (!shizuku.isShizukuRunning()) {
                 Toast.makeText(this, R.string.toast_shizuku_not_running, Toast.LENGTH_LONG).show()
@@ -203,6 +226,18 @@ class MainActivity : AppCompatActivity() {
     private fun startSyncServiceIfReady() {
         ClipSyncForegroundService.start(this)
         binding.root.postDelayed({ refreshServiceButton() }, 250)
+    }
+
+    private fun refreshAutoModeStatus() {
+        val overlayOk = Settings.canDrawOverlays(this)
+        val accessOk = ClipAccessibilityService.isRunning
+        val textRes = when {
+            overlayOk && accessOk -> R.string.auto_mode_ready
+            accessOk && !overlayOk -> R.string.auto_mode_need_overlay
+            overlayOk && !accessOk -> R.string.auto_mode_need_access
+            else -> R.string.auto_mode_off
+        }
+        binding.tvAutoModeStatus.setText(textRes)
     }
 
     private fun refreshShizukuStatus() {
