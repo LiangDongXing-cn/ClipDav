@@ -9,6 +9,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.content.ContextCompat
 import com.clipdav.app.clipboard.OverlayClipboardReader
+import com.clipdav.app.config.AppConfig
 
 /**
  * Listens for copy events and app switches to capture clipboard changes via a brief
@@ -22,10 +23,12 @@ class ClipAccessibilityService : AccessibilityService() {
     private var lastTriggerAtMs: Long = 0
     private var lastForegroundPackage: String = ""
     private var pendingReadAfterImeClose: Boolean = false
+    private var lastReviveAtMs: Long = 0
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         isRunning = true
+        ensureSyncServiceRunning()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -46,6 +49,7 @@ class ClipAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        ensureSyncServiceRunning()
         val snapshot = ClipSyncForegroundService.latestSnapshot
         if (!snapshot.running || snapshot.paused) return
         if (!Settings.canDrawOverlays(this)) return
@@ -88,6 +92,20 @@ class ClipAccessibilityService : AccessibilityService() {
                     return
                 }
                 scheduleCapture(260L)
+            }
+        }
+    }
+
+    private fun ensureSyncServiceRunning() {
+        if (ClipSyncForegroundService.latestSnapshot.running) return
+        val now = System.currentTimeMillis()
+        if (now - lastReviveAtMs < 15_000L) return
+        val cfg = AppConfig.load(this)
+        if (cfg.serviceEnabled && cfg.isConfigured()) {
+            lastReviveAtMs = now
+            try {
+                ClipSyncForegroundService.start(this)
+            } catch (_: Throwable) {
             }
         }
     }

@@ -1,12 +1,14 @@
 package com.clipdav.app.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,12 +66,14 @@ class MainActivity : AppCompatActivity() {
         loadConfigIntoViews()
         bindListeners()
         refreshAutoModeStatus()
+        refreshBatteryStatus()
         refreshServiceButton()
     }
 
     override fun onResume() {
         super.onResume()
         refreshAutoModeStatus()
+        refreshBatteryStatus()
         refreshServiceButton()
         if (ClipSyncForegroundService.latestSnapshot.running) {
             startService(
@@ -164,6 +168,22 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
+        binding.btnBatteryWhitelist.setOnClickListener {
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (_: Throwable) {
+                try {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
         binding.btnToggleService.setOnClickListener {
             if (ClipSyncForegroundService.latestSnapshot.running) {
                 ClipSyncForegroundService.stop(this)
@@ -207,6 +227,19 @@ class MainActivity : AppCompatActivity() {
         val dotColorRes = if (overlayOk && accessOk) R.color.status_green else R.color.status_amber
         ViewCompat.setBackgroundTintList(
             binding.viewAutoDot,
+            ColorStateList.valueOf(ContextCompat.getColor(this, dotColorRes))
+        )
+    }
+
+    private fun refreshBatteryStatus() {
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val ignoring = pm?.isIgnoringBatteryOptimizations(packageName) == true
+        binding.tvBatteryStatus.setText(
+            if (ignoring) R.string.battery_status_ok else R.string.battery_status_needed
+        )
+        val dotColorRes = if (ignoring) R.color.status_green else R.color.status_amber
+        ViewCompat.setBackgroundTintList(
+            binding.viewBatteryDot,
             ColorStateList.valueOf(ContextCompat.getColor(this, dotColorRes))
         )
     }

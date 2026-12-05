@@ -107,6 +107,17 @@ class ClipSyncForegroundService : Service() {
         return START_STICKY
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val cfg = AppConfig.load(this)
+        if (cfg.serviceEnabled && cfg.isConfigured()) {
+            try {
+                start(applicationContext)
+            } catch (_: Throwable) {
+            }
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         unregisterScreenReceiver()
         unregisterNetworkCallback()

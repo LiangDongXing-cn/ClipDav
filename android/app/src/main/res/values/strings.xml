@@ -25,6 +25,7 @@
     <string name="btn_test_connection">测试连接</string>
     <string name="btn_grant_overlay">悬浮窗权限</string>
     <string name="btn_open_accessibility">无障碍服务</string>
+    <string name="btn_battery_whitelist">电池白名单</string>
     <string name="btn_start_service">启动同步</string>
     <string name="btn_stop_service">停止同步</string>
 
@@ -34,6 +35,9 @@
     <string name="auto_mode_need_overlay">自动同步：缺少悬浮窗权限</string>
     <string name="auto_mode_need_access">自动同步：缺少无障碍服务</string>
     <string name="auto_mode_off">自动同步：未开启</string>
+
+    <string name="battery_status_ok">电池优化：已忽略</string>
+    <string name="battery_status_needed">电池优化：未忽略</string>
 
     <string name="service_status_stopped">服务状态：未启动</string>
     <string name="service_status_running">服务状态：%1$s</string>
