@@ -9,6 +9,10 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import com.clipdav.app.R
 import com.clipdav.app.clipboard.ShizukuClipboardManager
 import com.clipdav.app.config.AppConfig
@@ -45,8 +49,26 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            binding.topBarContainer.updatePadding(
+                top = sysBars.top,
+                left = sysBars.left,
+                right = sysBars.right
+            )
+            binding.scrollView.updatePadding(
+                left = sysBars.left,
+                right = sysBars.right,
+                bottom = maxOf(sysBars.bottom, ime.bottom)
+            )
+            insets
+        }
 
         shizuku = ShizukuClipboardManager(this)
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
