@@ -16,7 +16,6 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.clipdav.app.R
-import com.clipdav.app.clipboard.ShizukuClipboardManager
 import com.clipdav.app.clipboard.SystemClipboardHelper
 import com.clipdav.app.config.AppConfig
 import com.clipdav.app.sync.AndroidSyncEngine
@@ -33,7 +32,6 @@ class ClipSyncForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    private lateinit var shizuku: ShizukuClipboardManager
     private lateinit var systemClipboard: SystemClipboardHelper
     private lateinit var engine: AndroidSyncEngine
 
@@ -44,11 +42,9 @@ class ClipSyncForegroundService : Service() {
         super.onCreate()
         createNotificationChannel()
 
-        shizuku = ShizukuClipboardManager(this)
         systemClipboard = SystemClipboardHelper(this)
         engine = AndroidSyncEngine(
             context = this,
-            shizuku = shizuku,
             systemClipboard = systemClipboard,
             onStatusChanged = { snapshot ->
                 updateNotification(snapshot)
@@ -101,7 +97,6 @@ class ClipSyncForegroundService : Service() {
             }
             ACTION_RELOAD_CONFIG -> {
                 engine.reloadConfig()
-                shizuku.ensureBound()
             }
             ACTION_STOP_SERVICE -> {
                 AppConfig.setServiceEnabled(this, false)
@@ -116,7 +111,6 @@ class ClipSyncForegroundService : Service() {
         unregisterScreenReceiver()
         unregisterNetworkCallback()
         engine.stop()
-        shizuku.unbind()
         serviceScope.cancel()
         latestSnapshot = SyncStatusSnapshot(running = false, summary = "Stopped")
         super.onDestroy()
@@ -136,7 +130,6 @@ class ClipSyncForegroundService : Service() {
                     Intent.ACTION_SCREEN_OFF -> engine.setScreenInteractive(false)
                     Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                         engine.setScreenInteractive(true)
-                        shizuku.ensureBound()
                         serviceScope.launch(Dispatchers.IO) {
                             engine.pullOnce()
                         }
@@ -240,11 +233,7 @@ class ClipSyncForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val modeTag = when {
-            snapshot.shizukuActive -> "Shizuku 自动"
-            snapshot.accessibilityAutoActive -> "无障碍自动"
-            else -> "手动模式"
-        }
+        val modeTag = if (snapshot.accessibilityAutoActive) "无障碍自动" else "手动模式"
         val title = "ClipDav · $modeTag · ${snapshot.summary}"
         val content = if (snapshot.preview.isNotEmpty()) {
             snapshot.preview

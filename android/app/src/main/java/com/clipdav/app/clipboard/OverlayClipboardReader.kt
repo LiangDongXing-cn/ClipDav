@@ -45,16 +45,18 @@ object OverlayClipboardReader {
             }
 
             val params = WindowManager.LayoutParams(
-                1,
-                1,
+                0,
+                0,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                    WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
                 x = 0
                 y = 0
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED
             }
 
             val completed = AtomicBoolean(false)

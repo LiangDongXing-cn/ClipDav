@@ -23,27 +23,21 @@
     <string name="btn_test_connection">测试连接</string>
     <string name="btn_grant_overlay">开启悬浮窗权限</string>
     <string name="btn_open_accessibility">开启无障碍服务</string>
-    <string name="btn_authorize_shizuku">授权 Shizuku（可选高阶全自动）</string>
     <string name="btn_start_service">启动状态栏常驻同步</string>
     <string name="btn_stop_service">停止同步服务</string>
 
     <string name="accessibility_service_label">ClipDav 自动剪贴板同步</string>
-    <string name="accessibility_service_desc">在不使用第三方 Shizuku 时，监听复制事件并通过 1px 透明悬浮窗在后台自动同步剪贴板。</string>
-    <string name="auto_mode_ready">免第三方全自动（无障碍 + 悬浮窗）：已就绪</string>
-    <string name="auto_mode_need_overlay">免第三方全自动：已开无障碍，还需开启「悬浮窗权限」</string>
-    <string name="auto_mode_need_access">免第三方全自动：已开悬浮窗，还需开启「无障碍服务」</string>
-    <string name="auto_mode_off">免第三方全自动（无障碍 + 悬浮窗）：未开启（推荐：无需 Shizuku，重启不失效）</string>
+    <string name="accessibility_service_desc">监听复制事件与切换应用，在输入法未显示时通过透明悬浮窗在后台自动同步剪贴板。</string>
+    <string name="auto_mode_ready">后台全自动同步（无障碍 + 悬浮窗）：已就绪</string>
+    <string name="auto_mode_need_overlay">后台全自动同步：已开无障碍，还需开启「悬浮窗权限」</string>
+    <string name="auto_mode_need_access">后台全自动同步：已开悬浮窗，还需开启「无障碍服务」</string>
+    <string name="auto_mode_off">后台全自动同步（无障碍 + 悬浮窗）：未开启（不开也可使用通知栏按钮手动上传）</string>
 
-    <string name="shizuku_status_stopped">Shizuku 状态：未运行（若已开启上方无障碍模式则无需安装 Shizuku）</string>
-    <string name="shizuku_status_no_perm">Shizuku 状态：运行中但未授权</string>
-    <string name="shizuku_status_ready">Shizuku 状态：已授权（后台全自动就绪）</string>
     <string name="service_status_stopped">服务状态：未启动</string>
 
     <string name="toast_saved">配置已保存</string>
     <string name="toast_invalid_url">请填写有效的 http/https WebDAV 地址</string>
     <string name="toast_connection_ok">WebDAV 连接成功</string>
-    <string name="toast_shizuku_not_running">请先启动 Shizuku（无线调试或 Root）</string>
-    <string name="toast_shizuku_granted">Shizuku 已授权</string>
     <string name="toast_clip_sent">已上传当前剪贴板</string>
     <string name="toast_clip_empty">剪贴板为空或无文本</string>
 </resources>

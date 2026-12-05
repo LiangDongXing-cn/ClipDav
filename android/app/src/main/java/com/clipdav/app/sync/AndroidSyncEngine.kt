@@ -2,7 +2,6 @@ package com.clipdav.app.sync
 
 import android.content.Context
 import android.provider.Settings
-import com.clipdav.app.clipboard.ShizukuClipboardManager
 import com.clipdav.app.clipboard.SystemClipboardHelper
 import com.clipdav.app.config.AppConfig
 import com.clipdav.app.crypto.ClipCrypto
@@ -24,7 +23,6 @@ import java.nio.charset.StandardCharsets
 data class SyncStatusSnapshot(
     val running: Boolean = false,
     val paused: Boolean = false,
-    val shizukuActive: Boolean = false,
     val accessibilityAutoActive: Boolean = false,
     val summary: String = "Idle",
     val preview: String = ""
@@ -32,7 +30,6 @@ data class SyncStatusSnapshot(
 
 class AndroidSyncEngine(
     private val context: Context,
-    private val shizuku: ShizukuClipboardManager,
     private val systemClipboard: SystemClipboardHelper,
     private val onStatusChanged: (SyncStatusSnapshot) -> Unit
 ) {
@@ -83,15 +80,6 @@ class AndroidSyncEngine(
         val scope = CoroutineScope(parentScope.coroutineContext + Dispatchers.IO + job)
         scopeJob = job
 
-        shizuku.ensureBound()
-
-        // Seed initial local hash if Shizuku can read clipboard.
-        shizuku.readText()?.let { initial ->
-            if (initial.isNotEmpty()) {
-                lastLocalHash = ClipCrypto.sha256Hex(initial)
-            }
-        }
-
         scope.launch {
             pullOnce()
             while (isActive) {
@@ -100,18 +88,6 @@ class AndroidSyncEngine(
                 if (screenInteractive && !paused) {
                     pullOnce()
                 }
-            }
-        }
-
-        scope.launch {
-            while (isActive) {
-                if (screenInteractive && !paused && shizuku.ensureBound()) {
-                    val clip = shizuku.readText()
-                    if (!clip.isNullOrEmpty()) {
-                        pushTextIfNew(clip)
-                    }
-                }
-                delay(1200L)
             }
         }
     }
@@ -268,7 +244,6 @@ class AndroidSyncEngine(
             SyncStatusSnapshot(
                 running = running,
                 paused = paused,
-                shizukuActive = shizuku.isReady(),
                 accessibilityAutoActive = accessAuto,
                 summary = lastSummary,
                 preview = lastPreview

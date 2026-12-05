@@ -16,7 +16,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.clipdav.app.R
-import com.clipdav.app.clipboard.ShizukuClipboardManager
 import com.clipdav.app.config.AppConfig
 import com.clipdav.app.databinding.ActivityMainBinding
 import com.clipdav.app.service.ClipAccessibilityService
@@ -27,23 +26,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import rikka.shizuku.Shizuku
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private lateinit var shizuku: ShizukuClipboardManager
     private val uiScope = CoroutineScope(Dispatchers.Main.immediate + Job())
-
-    private val shizukuPermissionListener =
-        Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
-            if (requestCode == SHIZUKU_REQ_CODE) {
-                refreshShizukuStatus()
-                if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                    Toast.makeText(this, R.string.toast_shizuku_granted, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
 
     private val notifPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -73,20 +60,15 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        shizuku = ShizukuClipboardManager(this)
-        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
-
         loadConfigIntoViews()
         bindListeners()
         refreshAutoModeStatus()
-        refreshShizukuStatus()
         refreshServiceButton()
     }
 
     override fun onResume() {
         super.onResume()
         refreshAutoModeStatus()
-        refreshShizukuStatus()
         refreshServiceButton()
         if (ClipSyncForegroundService.latestSnapshot.running) {
             startService(
@@ -94,11 +76,6 @@ class MainActivity : AppCompatActivity() {
                     .setAction(ClipSyncForegroundService.ACTION_RELOAD_CONFIG)
             )
         }
-    }
-
-    override fun onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
-        super.onDestroy()
     }
 
     private fun loadConfigIntoViews() {
@@ -186,18 +163,6 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
-        binding.btnAuthorizeShizuku.setOnClickListener {
-            if (!shizuku.isShizukuRunning()) {
-                Toast.makeText(this, R.string.toast_shizuku_not_running, Toast.LENGTH_LONG).show()
-            } else if (!shizuku.hasPermission()) {
-                shizuku.requestPermission(SHIZUKU_REQ_CODE)
-            } else {
-                shizuku.ensureBound()
-                refreshShizukuStatus()
-                Toast.makeText(this, R.string.toast_shizuku_granted, Toast.LENGTH_SHORT).show()
-            }
-        }
-
         binding.btnToggleService.setOnClickListener {
             if (ClipSyncForegroundService.latestSnapshot.running) {
                 ClipSyncForegroundService.stop(this)
@@ -240,15 +205,6 @@ class MainActivity : AppCompatActivity() {
         binding.tvAutoModeStatus.setText(textRes)
     }
 
-    private fun refreshShizukuStatus() {
-        val text = when {
-            !shizuku.isShizukuRunning() -> getString(R.string.shizuku_status_stopped)
-            !shizuku.hasPermission() -> getString(R.string.shizuku_status_no_perm)
-            else -> getString(R.string.shizuku_status_ready)
-        }
-        binding.tvShizukuStatus.text = text
-    }
-
     private fun refreshServiceButton() {
         val running = ClipSyncForegroundService.latestSnapshot.running
         binding.btnToggleService.setText(
@@ -259,9 +215,5 @@ class MainActivity : AppCompatActivity() {
         } else {
             getString(R.string.service_status_stopped)
         }
-    }
-
-    companion object {
-        private const val SHIZUKU_REQ_CODE = 2001
     }
 }

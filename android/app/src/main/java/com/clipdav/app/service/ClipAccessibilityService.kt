@@ -6,18 +6,22 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.content.ContextCompat
 import com.clipdav.app.clipboard.OverlayClipboardReader
 
 /**
- * Listens for copy-related UI events / app switches without any third-party app and
- * triggers a 1x1 transparent overlay clipboard read when Shizuku is not active.
+ * Listens for copy events and app switches to capture clipboard changes via a brief
+ * transparent overlay window, while never stealing focus when an input method (IME)
+ * or its clipboard panel is visible.
  */
 class ClipAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var pendingCheck: Runnable? = null
     private var lastTriggerAtMs: Long = 0
+    private var lastForegroundPackage: String = ""
+    private var pendingReadAfterImeClose: Boolean = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -43,29 +47,62 @@ class ClipAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val snapshot = ClipSyncForegroundService.latestSnapshot
-        if (!snapshot.running || snapshot.paused || snapshot.shizukuActive) return
+        if (!snapshot.running || snapshot.paused) return
         if (!Settings.canDrawOverlays(this)) return
+
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            if (pendingReadAfterImeClose && !isInputMethodVisible()) {
+                pendingReadAfterImeClose = false
+                scheduleCapture(150L)
+            }
+            return
+        }
 
         val pkg = event.packageName?.toString()?.lowercase().orEmpty()
         if (pkg.isEmpty() || pkg == packageName.lowercase()) return
         if (isInputMethodPackage(pkg)) return
 
-        val delayMs = when (event.eventType) {
+        when (event.eventType) {
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> {
-                if (containsCopyKeyword(event)) 120L else return
+                if (!containsCopyKeyword(event)) return
+                if (isInputMethodVisible()) {
+                    pendingReadAfterImeClose = true
+                    return
+                }
+                scheduleCapture(120L)
             }
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
-                if (containsCopyKeyword(event)) 180L else return
+                if (!containsCopyKeyword(event)) return
+                if (isInputMethodVisible()) {
+                    pendingReadAfterImeClose = true
+                    return
+                }
+                scheduleCapture(180L)
             }
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> 260L
-            else -> return
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                // Only capture on actual foreground app switches, never on in-app popups or IME panels.
+                if (pkg == lastForegroundPackage) return
+                lastForegroundPackage = pkg
+                if (isInputMethodVisible()) {
+                    pendingReadAfterImeClose = true
+                    return
+                }
+                scheduleCapture(260L)
+            }
         }
+    }
 
+    private fun scheduleCapture(delayMs: Long) {
         val now = System.currentTimeMillis()
-        if (now - lastTriggerAtMs < 650L) return
+        if (now - lastTriggerAtMs < 700L) return
 
         cancelPending()
         val task = Runnable {
+            // Re-check right before creating the overlay in case the keyboard opened in the meantime.
+            if (isInputMethodVisible()) {
+                pendingReadAfterImeClose = true
+                return@Runnable
+            }
             lastTriggerAtMs = System.currentTimeMillis()
             OverlayClipboardReader.readOnce(this) { text ->
                 if (!text.isNullOrEmpty()) {
@@ -78,6 +115,14 @@ class ClipAccessibilityService : AccessibilityService() {
         }
         pendingCheck = task
         handler.postDelayed(task, delayMs)
+    }
+
+    private fun isInputMethodVisible(): Boolean {
+        return try {
+            windows?.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } == true
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     private fun cancelPending() {
